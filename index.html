@@ -67,6 +67,7 @@ input[type=range]{margin-inline:0}@media(max-width:480px){#nm,#pn,#pr{width:calc
 <section class="wide" id="roombar" hidden><p>Room code: <b id="rcode"></b></p><button id="invite">Kopyahin ang invite link</button><button id="leave">Lumabas sa room</button></section>
 <section class="extra"><div class="wheel"><canvas id="cv" width="760" height="760"></canvas><div id="ball" aria-live="polite">–</div></div><p id="recent"></p><div id="ctl" hidden><button class="main" id="start">Start game</button><button class="main" id="draw">Draw</button><button id="reset">Clear / New game</button><button id="format">Format (remove names and cards)</button></div><button id="voice">Sound: on</button></section>
 <section class="extra"><h2>Winning patterns</h2><p>Complete any one of these to win.</p><div id="pshow"></div></section>
+<section class="wide" id="reqbox" hidden><h2>Gustong sumali</h2><div id="reqs" aria-live="assertive"></div></section>
 <section class="wide" id="claimbox" hidden><h2>Someone called BINGO!</h2><div id="claims" aria-live="assertive"></div></section>
 <section class="wide" id="who"><h2>What is your name?</h2><input id="nm" maxlength="24" placeholder="Name" aria-label="Name"><input id="rc" inputmode="numeric" maxlength="4" placeholder="Card code (only if returning)" aria-label="Card code"><button class="main" id="join">Join</button><p id="jmsg" aria-live="polite"></p></section>
 <section class="wide" id="mine"><h2>Your cards</h2><p id="cardmsg"></p><div id="pick"><select id="num" aria-label="Card number"></select><button id="add">Get card</button></div><div id="colors" role="group" aria-label="Card color"><span>Card color / Kulay ng card</span></div><div id="cards"></div><button class="main" id="bingo">BINGO!</button><p id="bmsg" aria-live="polite"></p><button id="more" aria-expanded="false" hidden>Show pattern and roulette</button></section>
@@ -84,7 +85,7 @@ input[type=range]{margin-inline:0}@media(max-width:480px){#nm,#pn,#pr{width:calc
 <script>
 const ROOM=(new URLSearchParams(location.search).get("room")||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6),KEY="bingo2:"+ROOM;
 const $=id=>document.getElementById(id),L="BINGO",cv=$("cv"),c=cv.getContext("2d"),five=[0,1,2,3,4];
-let G={seq:[],round:0,started:false,custom:[],actives:["line"],spd:1.5,dur:4,max:2,wins:[],nos:[]},shown=[],angle=0,busy=false,ref=null,loaded=false,first=true,voice=true,spinning=0,armed=false,edit=new Set(),me={picks:[],marks:{},round:0};
+let G={seq:[],round:0,started:false,custom:[],actives:["line"],spd:1.5,dur:4,max:2,wins:[],nos:[],ok:[],deny:[]},shown=[],angle=0,busy=false,ref=null,loaded=false,first=true,voice=true,spinning=0,armed=false,edit=new Set(),me={picks:[],marks:{},round:0};
 const letter=n=>L[Math.floor((n-1)/15)],el=(t,x)=>{const e=document.createElement(t);if(x!==undefined)e.textContent=x;return e};
 const base=[{id:"line",name:"One line",rule:"Any line: across, down or diagonal.",sets:[...five.map(a=>five.map(i=>a*5+i)),...five.map(a=>five.map(i=>i*5+a)),five.map(i=>i*6),five.map(i=>i*4+4)]},
 {id:"corners",name:"Four corners",sets:[[0,4,20,24]]},{id:"x",name:"Letter X",sets:[[0,6,12,18,24,4,8,16,20]]},{id:"full",name:"Blackout",rule:"Fill the whole card.",sets:[[...Array(25).keys()]]}];
@@ -144,7 +145,10 @@ if(!G.started){const x=el("button","Change / remove");x.style.color="#0b2325";x.
 $("pick").hidden=G.started||me.picks.length>=G.max;$("who").hidden=!!me.name&&(!G.started||me.picks.length>0);$("mine").hidden=!me.name;$("colors").hidden=!me.picks.length;
 const mine=claims.find(q=>q.uid===uid&&q.round===G.round),no=!!mine&&rejected(mine),sent=!!mine&&!no;
 if(no&&!isHost&&told!==mine.round+":"+mine.t){told=mine.round+":"+mine.t;$("bmsg").textContent="Hindi tinanggap ng admin ang BINGO mo. Ituloy ang laro.";setTimeout(()=>alert("Not a winner. The game continues.\nHindi tinanggap ng admin ang BINGO mo. Ituloy ang laro."),100)}$("bingo").hidden=!G.started||me.picks.length!==1;$("bingo").disabled=sent||!!spinning;$("cards").querySelectorAll(".cb").forEach(b=>b.disabled=sent||!!spinning);if(sent)$("bmsg").textContent="Your BINGO was sent.";else if(!G.started)$("bmsg").textContent="";
-$("cardmsg").textContent=G.started?(me.picks.length?"Your card is locked. Tap the numbers drawn on the roulette.":"The game has started. Please wait for the next one."):"Pick up to "+G.max+" card(s) before the game starts. You can still change your card.";if(me.picks.length)$("cardmsg").textContent+=" Your card code: "+me.code+" (take a screenshot).";if(!loaded)$("cardmsg").textContent+=" Not connected to the live game yet. See the message above."}
+$("cardmsg").textContent=G.started?(me.picks.length?"Your card is locked. Tap the numbers drawn on the roulette.":"The game has started. Please wait for the next one."):"Pick up to "+G.max+" card(s) before the game starts. You can still change your card.";if(me.picks.length)$("cardmsg").textContent+=" Your card code: "+me.code+" (take a screenshot).";if(!loaded)$("cardmsg").textContent+=" Not connected to the live game yet. See the message above.";if(approved()&&$("jmsg").textContent.includes("host"))$("jmsg").textContent="";gate()}
+// kailangan munang i-accept ng host bago makapaglaro
+const approved=()=>isHost||!cdb||G.ok.includes(uid),denied=(id,t)=>G.deny.some(x=>x.uid===id&&x.t===(t||0));
+function gate(){if(!me.name||approved())return;const no=denied(uid,me.req);$("mine").hidden=true;$("who").hidden=false;$("jmsg").textContent=no?"Hindi ka tinanggap ng host. Puwede kang mag-Join ulit.":"Naghihintay ng approval ng host…"}
 function focusView(){const on=!!me.name&&me.picks.length>0&&!isHost,m=document.querySelector("main");m.classList.toggle("focus",on);if(!on)m.classList.remove("open");
 const open=m.classList.contains("open");$("more").hidden=!on;$("more").setAttribute("aria-expanded",open);$("more").textContent=open?"Hide pattern and roulette":"Show pattern and roulette"}
 $("more").onclick=()=>{const open=document.querySelector("main").classList.toggle("open");focusView();if(open)$("cv").scrollIntoView({behavior:"smooth",block:"center"})};
@@ -167,7 +171,7 @@ if(code){if(!loaded||!got){$("jmsg").textContent="Still connecting. Try again in
 const q=live().find(q=>q.round===G.round&&String(q.name).toLowerCase()===v.toLowerCase()&&q.code===code&&Array.isArray(q.picks)&&q.picks.length);
 if(!q){$("jmsg").textContent="No card found. Check your name and code.";return}
 me={name:q.name,picks:q.picks,at:q.at||{},marks:q.marks||{},round:G.round,format:G.format,code,from:q.uid===uid?q.from:q.uid,moved:Date.now()}}else me.name=v;
-$("jmsg").textContent="";store();drawCards();say("Enjoy the game, "+me.name)};
+$("jmsg").textContent="";me.req=Date.now();store();drawCards();say("Enjoy the game, "+me.name)};
 // a player may call with 4 or more marked numbers (the free star does not count); the admin judges it
 async function callBingo(k){const n=marked(k).filter(i=>i!==12).length;
 if(n<4){sure=false;const t="Kulang pa: "+n+" pa lang ang tantos sa Card #"+k+". Kailangan ng 4 pataas.";$("bmsg").textContent=t;alert(t);return}
@@ -178,11 +182,16 @@ $("bingo").onclick=()=>callBingo(me.picks[0]);
 let players=[],isHost=false,ac=null,alarmed=new Set(),sentKey="",sending=false;
 addEventListener("pointerdown",()=>{try{ac??=new AudioContext();ac.resume()}catch(e){}});
 function alarm(){if(!ac)return;for(let i=0;i<8;i++){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.28;o.type="square";o.frequency.value=i%2?660:990;g.gain.value=.25;o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.22)}}
-async function sync(){if(!cdb||!loaded||!got||!me.name||sending)return;const d={uid,name:me.name,picks:me.picks,at:me.at||{},marks:me.marks||{},round:G.round,code:me.code,from:me.from||"",moved:me.moved||0},key=JSON.stringify(d);if(key===sentKey)return;
+async function sync(){if(!cdb||!loaded||!got||!me.name||sending)return;const d={uid,name:me.name,picks:me.picks,at:me.at||{},marks:me.marks||{},round:G.round,code:me.code,from:me.from||"",moved:me.moved||0,req:me.req||0},key=JSON.stringify(d);if(key===sentKey)return;
 sending=true;let ok=false;try{await cdb.doc("players/"+uid).set(d);sentKey=key;ok=true}catch(e){const m=/CARD_TAKEN:(\d+)/.exec(e&&e.message||"");if(m){me.picks=me.picks.filter(k=>k!==+m[1]);store();sending=false;alert("Card #"+m[1]+" is already taken. Please choose another.\nMay nakakuha na ng card na ito.");drawCards();return}}sending=false;if(ok)sync()}
-function showHost(){if(!isHost||spinning)return;const list=live().filter(q=>q.round===G.round&&Array.isArray(q.picks));$("pc").textContent=list.length;
+function showHost(){if(!isHost||spinning)return;const all=live().filter(q=>q.round===G.round&&Array.isArray(q.picks)),list=all.filter(q=>G.ok.includes(q.uid));showRequests(all.filter(q=>!G.ok.includes(q.uid)&&!denied(q.uid,q.req)));$("pc").textContent=list.length;
 $("plist").replaceChildren(...list.map(q=>{const d=el("div");d.className="pl";d.append(el("b",String(q.name).slice(0,24)),el("p",q.picks.length?q.picks.slice(0,6).map(k=>"Card #"+k).join(", "):"No card yet"));return d}));
 if(!list.length)$("plist").append(el("p","No players yet."));$("alert").textContent=""}
+let asked=new Set();
+function showRequests(req){$("reqbox").hidden=!req.length;$("reqs").replaceChildren(...req.map(q=>{const d=el("div");d.className="pl";d.append(el("b",String(q.name).slice(0,24)));
+const yes=el("button","Accept");yes.className="main";yes.onclick=()=>{G.ok=[...G.ok,q.uid];showHost();save({})};
+const no=el("button","Huwag tanggapin");no.onclick=()=>{G.deny=[...G.deny,{uid:q.uid,t:q.req||0}];showHost();save({})};
+d.append(yes,no);const key=q.uid+":"+(q.req||0);if(!asked.has(key)){asked.add(key);beep(880,.4)}return d}))}
 const COLORS=[["Gold","#8f6b2c","#f1e4c2"],["Emerald","#0e5a48","#c9ebdd"],["Sapphire","#1d3f7a","#cfdcf7"],["Ruby","#8e2438","#f8d2da"],["Violet","#55307a","#e4d4f5"],["Rose","#a8396b","#fbd5e6"],["Black","#1c1c1c","#dedad2"]];
 function paint(name){const c=COLORS.find(c=>c[0]===name)||COLORS[0],m=$("cards");m.style.setProperty("--head",c[1]);m.style.setProperty("--tint",c[2]);[...$("colors").querySelectorAll("button")].forEach(b=>b.setAttribute("aria-pressed",b.title===c[0]))}
 let color="";try{color=localStorage.getItem("bingocolor")||""}catch(e){}
@@ -193,7 +202,7 @@ function spin(){const n=G.seq.at(-1),id=++spinning,from=angle,T=Math.PI*2,to=fro
 requestAnimationFrame(function f(t){if(id!==spinning)return;t0??=t;const q=Math.min((t-t0)/dur,1);angle=from+(to-from)*(1-(1-q)**4);wheel();const at=((Math.round((-Math.PI/2-angle)/(T/75))%75)+75)%75+1;$("ball").textContent=letter(at)+"-"+at;if(at!==lastAt&&t-lastTick>45){beep(at%2?1250:950,.06);lastAt=at;lastTick=t}
 if(q<1)return requestAnimationFrame(f);spinning=0;show();beep(1568,.9,"triangle");$("ball").animate([{transform:"scale(1)"},{transform:"scale(1.3)"},{transform:"scale(1)"}],700);say(letter(n)+", "+n+". Again, "+letter(n)+", "+n)})}
 function receive(d){const num=n=>Number.isInteger(n)&&n>0&&n<76,seq=(Array.isArray(d.seq)?d.seq:[]).filter(num);
-const clamp=(v,a,b,z)=>Number.isFinite(v)?Math.min(b,Math.max(a,v)):z;const next={spd:clamp(d.spd,.5,3,1.5),dur:clamp(d.dur,2,12,4),seq,round:d.round||0,format:d.format||0,started:!!d.started,max:clamp(Math.round(d.max),1,6,2),nos:(Array.isArray(d.nos)?d.nos:[]).filter(x=>x&&x.uid),wins:(Array.isArray(d.wins)?d.wins:[]).filter(w=>w&&typeof w.name==="string"),actives:Array.isArray(d.actives)?d.actives.map(String):[String(d.active||"line")],custom:(Array.isArray(d.custom)?d.custom:[]).filter(p=>p&&Array.isArray(p.cells)&&p.cells.length)};
+const clamp=(v,a,b,z)=>Number.isFinite(v)?Math.min(b,Math.max(a,v)):z;const next={spd:clamp(d.spd,.5,3,1.5),dur:clamp(d.dur,2,12,4),seq,round:d.round||0,format:d.format||0,started:!!d.started,max:clamp(Math.round(d.max),1,6,2),ok:(Array.isArray(d.ok)?d.ok:[]).map(String),deny:(Array.isArray(d.deny)?d.deny:[]).filter(x=>x&&x.uid),nos:(Array.isArray(d.nos)?d.nos:[]).filter(x=>x&&x.uid),wins:(Array.isArray(d.wins)?d.wins:[]).filter(w=>w&&typeof w.name==="string"),actives:Array.isArray(d.actives)?d.actives.map(String):[String(d.active||"line")],custom:(Array.isArray(d.custom)?d.custom:[]).filter(p=>p&&Array.isArray(p.cells)&&p.cells.length)};
 const one=!first&&next.round===G.round&&seq.length===G.seq.length+1;const same=next.round===G.round&&seq.join()===G.seq.join();if(next.round!==G.round)sure=false;G=next;first=false;if((me.format||0)!==G.format){const had=!!me.name;me={name:"",picks:[],marks:{},round:G.round,format:G.format};store();sentKey="";$("nm").value=$("rc").value="";if(had&&!isHost)setTimeout(()=>alert("The admin formatted the game. Enter your name and pick a card again.\nNa-format ng admin ang laro. Ilagay ulit ang pangalan at pumili ng card."),100)}
 const newGame=me.round!==G.round&&me.picks.length>0&&!isHost;if(me.round!==G.round){me.marks={};me.round=G.round;store()}
 if(newGame&&!G.started)setTimeout(()=>alert("NEW GAME! You can change your card now, before the game starts.\nPuwede ka nang magpalit ng card bago mag-start."),100);
@@ -216,7 +225,7 @@ function buttons(){const off=!loaded||busy||!!spinning;$("start").disabled=off||
 async function save(change){const d={...G,...change};busy=true;buttons();let ok=true;try{if(ref)await ref.set(d);else receive(d)}catch(e){ok=false;$("status").textContent="Not saved. Only the host can do this; if you are the host, try again."}busy=false;buttons();return ok}
 $("start").onclick=()=>save({started:true});
 $("draw").onclick=()=>{const left=Array.from({length:75},(_,i)=>i+1).filter(n=>!G.seq.includes(n));save({seq:[...G.seq,left[Math.random()*left.length|0]]})};
-let armedF=false;$("format").onclick=()=>{const b=$("format"),t="Format (remove names and cards)";if(!armedF){armedF=true;b.textContent="Remove ALL names and cards? Tap again";setTimeout(()=>{armedF=false;b.textContent=t},3000);return}armedF=false;b.textContent=t;const now=Date.now();save({seq:[],wins:[],nos:[],started:false,round:now,format:now})};
+let armedF=false;$("format").onclick=()=>{const b=$("format"),t="Format (remove names and cards)";if(!armedF){armedF=true;b.textContent="Remove ALL names and cards? Tap again";setTimeout(()=>{armedF=false;b.textContent=t},3000);return}armedF=false;b.textContent=t;const now=Date.now();save({seq:[],wins:[],nos:[],ok:[],deny:[],started:false,round:now,format:now})};
 $("reset").onclick=()=>{const b=$("reset");if(!armed){armed=true;b.textContent="Sure? Tap again";setTimeout(()=>{armed=false;b.textContent="Clear / New game"},3000);return}armed=false;b.textContent="Clear / New game";save({seq:[],wins:[],nos:[],started:false,round:Date.now()})};
 for(let k=1;k<=6;k++){const o=el("option",k+" card");o.value=k;$("maxc").append(o)}
 $("maxc").onchange=()=>save({max:+$("maxc").value});
@@ -243,10 +252,11 @@ if(r.error||!r.data){$("lbmsg").textContent=r.error?"Hindi ma-check: "+r.error.m
 return {lobby:true}}
 const room=await sb.from("rooms").select("host").eq("code",ROOM).maybeSingle();if(room.error)throw room.error;
 if(!room.data){location.search="";return {lobby:true}}
-const admin=room.data.host===id;
+const PLAYER=new URLSearchParams(location.search).get("p")==="1"; // invite link = player lang
+const admin=!PLAYER&&room.data.host===id;
 $("roombar").hidden=false;$("rcode").textContent=ROOM;$("leave").onclick=()=>{location.search=""};
-$("invite").onclick=async()=>{const u=location.origin+location.pathname+"?room="+ROOM;try{await navigator.clipboard.writeText(u);$("invite").textContent="Nakopya na!"}catch(e){prompt("Kopyahin ang link:",u)}};
-$("hostlogin").hidden=admin;
+$("invite").onclick=async()=>{const u=location.origin+location.pathname+"?room="+ROOM+"&p=1";try{await navigator.clipboard.writeText(u);$("invite").textContent="Nakopya na!"}catch(e){prompt("Kopyahin ang link:",u)}};
+$("hostlogin").hidden=admin||PLAYER;
 $("go").onclick=async()=>{$("lmsg").textContent="Sinusuri…";const r=await sb.rpc("claim_host",{p_code:ROOM,p_pin:$("pw").value.trim()});
 if(r.error||!r.data){$("lmsg").textContent=r.error?"Error: "+r.error.message:"Mali ang PIN, o naka-lock muna ito nang 15 minuto.";return}location.reload()};
 const reloads=[],watched=[],refresh=()=>{if(!document.hidden)reloads.forEach(f=>f())};document.addEventListener("visibilitychange",refresh);addEventListener("pageshow",refresh);addEventListener("online",refresh);
