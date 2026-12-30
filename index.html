@@ -63,8 +63,8 @@ input[type=range]{margin-inline:0}@media(max-width:480px){#nm,#pn,#pr{width:calc
 </style>
 <main>
 <header><h1>JMR Bingo Royale</h1><p id="status">Connecting…</p><p id="phase" aria-live="polite"></p></header>
-<section class="wide" id="lobby" hidden><h2>Sumali sa laro</h2><input id="jc" maxlength="6" placeholder="Room code" aria-label="Room code" autocapitalize="characters"><button class="main" id="jgo">Sumali</button><h2>Magpalaro (ikaw ang host)</h2><p>Gumawa ng 6-digit PIN. Itago ito para mabawi mo ang room sa ibang phone.</p><input id="np" inputmode="numeric" maxlength="6" placeholder="6-digit PIN" aria-label="Bagong PIN"><button class="main" id="mk">Gumawa ng room</button><p id="lbmsg" aria-live="polite"></p></section>
-<section class="wide" id="roombar" hidden><p>Room code: <b id="rcode"></b></p><button id="invite">Kopyahin ang invite link</button><button id="leave">Lumabas sa room</button></section>
+<section class="wide" id="lobby" hidden><h2>Sumali sa laro</h2><input id="jc" maxlength="6" placeholder="Room code" aria-label="Room code" autocapitalize="characters"><button class="main" id="jgo">Sumali</button><button id="jh">Host login (may PIN)</button><h2>Magpalaro (ikaw ang host)</h2><p>Gumawa ng 6-digit PIN. Itago ito para mabawi mo ang room sa ibang phone.</p><input id="np" inputmode="numeric" maxlength="6" placeholder="6-digit PIN" aria-label="Bagong PIN"><button class="main" id="mk">Gumawa ng room</button><p id="lbmsg" aria-live="polite"></p></section>
+<section class="wide" id="roombar" hidden><p>Room code: <b id="rcode"></b></p><button id="invite">Kopyahin ang invite link</button><button id="leave">Lumabas sa room</button><button id="logout" hidden>Logout (host)</button></section>
 <section class="extra"><div class="wheel"><canvas id="cv" width="760" height="760"></canvas><div id="ball" aria-live="polite">–</div></div><p id="recent"></p><div id="ctl" hidden><button class="main" id="start">Start game</button><button class="main" id="draw">Draw</button><button id="reset">Clear / New game</button><button id="format">Format (remove names and cards)</button></div><button id="voice">Sound: on</button></section>
 <section class="extra"><h2>Winning patterns</h2><p>Complete any one of these to win.</p><div id="pshow"></div></section>
 <section class="wide" id="reqbox" hidden><h2>Gustong sumali</h2><div id="reqs" aria-live="assertive"></div></section>
@@ -148,8 +148,12 @@ if(no&&!isHost&&told!==mine.round+":"+mine.t){told=mine.round+":"+mine.t;$("bmsg
 $("cardmsg").textContent=G.started?(me.picks.length?"Your card is locked. Tap the numbers drawn on the roulette.":"The game has started. Please wait for the next one."):"Pick up to "+G.max+" card(s) before the game starts. You can still change your card.";if(me.picks.length)$("cardmsg").textContent+=" Your card code: "+me.code+" (take a screenshot).";if(!loaded)$("cardmsg").textContent+=" Not connected to the live game yet. See the message above.";if(approved()&&$("jmsg").textContent.includes("host"))$("jmsg").textContent="";gate()}
 // kailangan munang i-accept ng host bago makapaglaro
 const approved=()=>isHost||!cdb||G.ok.includes(uid),denied=(id,t)=>G.deny.some(x=>x.uid===id&&x.t===(t||0));
-function gate(){if(!me.name||approved())return;const no=denied(uid,me.req);$("mine").hidden=true;$("who").hidden=false;$("jmsg").textContent=no?"Hindi ka tinanggap ng host. Puwede kang mag-Join ulit.":"Naghihintay ng approval ng host…"}
-function focusView(){const on=!!me.name&&me.picks.length>0&&!isHost,m=document.querySelector("main");m.classList.toggle("focus",on);if(!on)m.classList.remove("open");
+let waiting="";
+const notify=t=>setTimeout(()=>alert(t),100);
+function gate(){if(!me.name||!loaded)return;
+if(approved()){if(waiting){waiting="";beep(1568,.9,"triangle");notify("Na-approve ka na ng host! Pumili na ng card.")}return}
+const no=denied(uid,me.req),state=(no?"no:":"wait:")+(me.req||0);if(waiting!==state){waiting=state;notify(no?"Hindi ka tinanggap ng host. Puwede kang mag-Join ulit.":"Pending approval: hintayin na i-accept ka ng host.")}$("mine").hidden=true;$("who").hidden=false;$("jmsg").textContent=no?"Hindi ka tinanggap ng host. Puwede kang mag-Join ulit.":"Naghihintay ng approval ng host…"}
+function focusView(){const on=false,m=document.querySelector("main");m.classList.toggle("focus",on);if(!on)m.classList.remove("open");
 const open=m.classList.contains("open");$("more").hidden=!on;$("more").setAttribute("aria-expanded",open);$("more").textContent=open?"Hide pattern and roulette":"Show pattern and roulette"}
 $("more").onclick=()=>{const open=document.querySelector("main").classList.toggle("open");focusView();if(open)$("cv").scrollIntoView({behavior:"smooth",block:"center"})};
 function show(){shown=G.seq.slice();const n=shown.at(-1);$("ball").textContent=n?letter(n)+"-"+n:"–";
@@ -243,20 +247,22 @@ async function connect(){const sb=supabase.createClient(SB_URL,SB_KEY);
 let {data:{session}}=await sb.auth.getSession();
 if(!session){const r=await sb.auth.signInAnonymously();if(r.error)throw r.error;session=r.data.session}
 const id=session.user.id;
-const open=code=>{location.search="?room="+code};
+const open=(code,host)=>{location.search="?room="+code+(host?"&h=1":"")};
 if(!ROOM){
 $("mk").onclick=async()=>{const pin=$("np").value.trim();if(!/^\d{6}$/.test(pin)){$("lbmsg").textContent="Kailangan ng 6 na numero.";return}
-$("mk").disabled=true;const r=await sb.rpc("create_room",{p_pin:pin});if(r.error){$("mk").disabled=false;$("lbmsg").textContent="Hindi nagawa ang room: "+r.error.message;return}open(r.data)};
-$("jgo").onclick=async()=>{const code=$("jc").value.trim().toUpperCase();const r=await sb.from("rooms").select("code").eq("code",code).maybeSingle();
-if(r.error||!r.data){$("lbmsg").textContent=r.error?"Hindi ma-check: "+r.error.message:"Walang room na "+code+".";return}open(code)};
+$("mk").disabled=true;const r=await sb.rpc("create_room",{p_pin:pin});if(r.error){$("mk").disabled=false;$("lbmsg").textContent="Hindi nagawa ang room: "+r.error.message;return}open(r.data,true)};
+$("jh").onclick=()=>$("jgo").onclick(null,true);
+$("jgo").onclick=async(e,host)=>{const code=$("jc").value.trim().toUpperCase();const r=await sb.from("rooms").select("code").eq("code",code).maybeSingle();
+if(r.error||!r.data){$("lbmsg").textContent=r.error?"Hindi ma-check: "+r.error.message:"Walang room na "+code+".";return}open(code,host===true)};
 return {lobby:true}}
 const room=await sb.from("rooms").select("host").eq("code",ROOM).maybeSingle();if(room.error)throw room.error;
 if(!room.data){location.search="";return {lobby:true}}
-const PLAYER=new URLSearchParams(location.search).get("p")==="1"; // invite link = player lang
-const admin=!PLAYER&&room.data.host===id;
+const HOSTMODE=new URLSearchParams(location.search).get("h")==="1"; // player ang default; host lang kapag h=1 at tugma ang account
+const admin=HOSTMODE&&room.data.host===id;
 $("roombar").hidden=false;$("rcode").textContent=ROOM;$("leave").onclick=()=>{location.search=""};
-$("invite").onclick=async()=>{const u=location.origin+location.pathname+"?room="+ROOM+"&p=1";try{await navigator.clipboard.writeText(u);$("invite").textContent="Nakopya na!"}catch(e){prompt("Kopyahin ang link:",u)}};
-$("hostlogin").hidden=admin||PLAYER;
+$("invite").onclick=async()=>{const u=location.origin+location.pathname+"?room="+ROOM;try{await navigator.clipboard.writeText(u);$("invite").textContent="Nakopya na!"}catch(e){prompt("Kopyahin ang link:",u)}};
+$("hostlogin").hidden=admin||!HOSTMODE;$("login").open=true;$("logout").hidden=!admin;
+$("logout").onclick=async()=>{if(!confirm("Mag-logout bilang host? Kailangan ang PIN para makabalik."))return;await sb.auth.signOut({scope:"local"});location.search="?room="+ROOM};
 $("go").onclick=async()=>{$("lmsg").textContent="Sinusuri…";const r=await sb.rpc("claim_host",{p_code:ROOM,p_pin:$("pw").value.trim()});
 if(r.error||!r.data){$("lmsg").textContent=r.error?"Error: "+r.error.message:"Mali ang PIN, o naka-lock muna ito nang 15 minuto.";return}location.reload()};
 const reloads=[],watched=[],refresh=()=>{if(!document.hidden)reloads.forEach(f=>f())};document.addEventListener("visibilitychange",refresh);addEventListener("pageshow",refresh);addEventListener("online",refresh);
