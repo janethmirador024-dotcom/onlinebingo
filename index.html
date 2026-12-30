@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <meta charset="utf-8">
-<title>Bingo Royale</title>
+<title>JMR Bingo Royale</title>
 <meta name="claude:search" content="Online bingo with a spinning number roulette. The host draws numbers, players watch live, see all called numbers and mark their own bingo card. Elegant deep teal and brass design.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@600;800&family=Outfit:wght@400;600&display=swap" rel="stylesheet">
@@ -51,13 +51,13 @@ main.focus:not(.open)>.extra{display:none}main.focus>header{order:-2}main.focus>
 #win{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:20px;background:#071a1ccc;overflow:hidden}#win[hidden]{display:none}
 #winbox{position:relative;z-index:1;width:min(100%,420px);max-height:80vh;overflow:auto;background:#fffdf6;border:5px solid #c9a34e;border-radius:24px;padding:24px 16px;text-align:center}#winbox h2{font-size:52px;color:#8e2438;margin:0}#wname{font:800 28px "Bodoni Moda",serif;color:#14363a;white-space:pre-line}
 #conf i{position:absolute;top:-20px;width:10px;height:16px;animation:fall 3s linear infinite}@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}@media(prefers-reduced-motion:reduce){#conf{display:none}}
-#pshow{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}#pshow>div{width:150px}#plib{max-height:300px;overflow:auto;text-align:left;margin-bottom:14px;padding:0 10px}#plib>div{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}#plib label{flex:1;display:flex;align-items:center;gap:10px;margin:0;min-height:48px}#plib input{width:22px;height:22px;min-height:0;margin:0;padding:0;flex:none;accent-color:#8f6b2c}
+#pshow{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}#pshow>div{width:150px}#plib{text-align:left;margin-bottom:14px;padding:0 10px}#plib>div{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}#plib label{flex:1;min-width:0;display:flex;align-items:center;gap:10px;margin:0;min-height:48px}#plib input{width:22px;height:22px;min-height:0;margin:0;padding:0;flex:none;accent-color:#8f6b2c}
 .mini i:nth-child(13),.mini button:nth-child(13){background:#fff!important;display:grid;place-items:center;padding:0;opacity:1}.mini i:nth-child(13)::after,.mini button:nth-child(13)::after{content:"★";color:#b9284c;font:normal 18px/1 sans-serif}
 #winbox{background:linear-gradient(180deg,#fffefb,#fbf1d5);box-shadow:0 0 0 6px #0e3a3c,0 24px 60px #000a;padding:30px 20px}.cup{font-size:56px;line-height:1}.kick{margin:8px 0 0;letter-spacing:.3em;text-transform:uppercase;font-size:14px;color:#7a5c14;font-weight:600}#wname{margin:14px 0;padding:14px 0;border-block:1px solid #c9a34e}
 #colors{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:8px 0}#colors[hidden]{display:none}#colors span{width:100%;font-size:14px}#colors button{width:40px;height:40px;min-height:0;flex:none;padding:0;margin:0;border-radius:50%;border:2px solid #c9a34e}#colors button[aria-pressed="true"]{box-shadow:0 0 0 3px #0b2325}#cards .card{background:linear-gradient(160deg,#fffdf6,var(--tint,#f1e4c2));outline-color:var(--head,#8f6b2c);box-shadow:0 0 0 5px var(--head,#8f6b2c),0 10px 24px #5a421040}#cards .card .g b{background:var(--head,#0e3a3c);color:#fff3cc}
 </style>
 <main>
-<header><h1>Bingo Royale</h1><p id="status">Connecting…</p><p id="phase" aria-live="polite"></p></header>
+<header><h1>JMR Bingo Royale</h1><p id="status">Connecting…</p><p id="phase" aria-live="polite"></p></header>
 <section class="extra"><div class="wheel"><canvas id="cv" width="760" height="760"></canvas><div id="ball" aria-live="polite">–</div></div><p id="recent"></p><div id="ctl" hidden><button class="main" id="start">Start game</button><button class="main" id="draw">Draw</button><button id="reset">Clear / New game</button><button id="format">Format (remove names and cards)</button></div><button id="voice">Sound: on</button></section>
 <section class="extra"><h2>Winning patterns</h2><p>Complete any one of these to win.</p><div id="pshow"></div></section>
 <section class="wide" id="claimbox" hidden><h2>Someone called BINGO!</h2><div id="claims" aria-live="assertive"></div></section>
