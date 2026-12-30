@@ -63,7 +63,7 @@ input[type=range]{margin-inline:0}@media(max-width:480px){#nm,#pn,#pr{width:calc
 </style>
 <main>
 <header><h1>JMR Bingo Royale</h1><p id="status">Connecting…</p><p id="phase" aria-live="polite"></p></header>
-<section class="wide" id="lobby" hidden><h2>Sumali sa laro</h2><input id="jc" maxlength="6" placeholder="Room code" aria-label="Room code" autocapitalize="characters"><button class="main" id="jgo">Sumali</button><button id="jh">Host login (may PIN)</button><h2>Magpalaro (ikaw ang host)</h2><p>Gumawa ng 6-digit PIN. Itago ito para mabawi mo ang room sa ibang phone.</p><input id="np" inputmode="numeric" maxlength="6" placeholder="6-digit PIN" aria-label="Bagong PIN"><button class="main" id="mk">Gumawa ng room</button><p id="lbmsg" aria-live="polite"></p></section>
+<section class="wide" id="lobby" hidden><h2>Sumali sa laro</h2><input id="jc" maxlength="6" placeholder="Room code" aria-label="Room code" autocapitalize="characters"><button class="main" id="jgo">Sumali</button><h2>Bumalik bilang host</h2><input id="hc" maxlength="6" placeholder="Room code" aria-label="Room code ng host" autocapitalize="characters"><input id="hp" type="password" inputmode="numeric" maxlength="6" placeholder="6-digit PIN" aria-label="Host PIN"><button class="main" id="jh">Pumasok bilang host</button><p id="hmsg" aria-live="polite"></p><h2>Magpalaro (ikaw ang host)</h2><p>Gumawa ng 6-digit PIN. Itago ito para mabawi mo ang room sa ibang phone.</p><input id="np" inputmode="numeric" maxlength="6" placeholder="6-digit PIN" aria-label="Bagong PIN"><button class="main" id="mk">Gumawa ng room</button><p id="lbmsg" aria-live="polite"></p></section>
 <section class="wide" id="roombar" hidden><p>Room code: <b id="rcode"></b></p><button id="invite">Kopyahin ang invite link</button><button id="leave">Lumabas sa room</button><button id="logout" hidden>Logout (host)</button></section>
 <section class="extra"><div class="wheel"><canvas id="cv" width="760" height="760"></canvas><div id="ball" aria-live="polite">–</div></div><p id="recent"></p><div id="ctl" hidden><button class="main" id="start">Start game</button><button class="main" id="draw">Draw</button><button id="reset">Clear / New game</button><button id="format">Format (remove names and cards)</button></div><button id="voice">Sound: on</button></section>
 <section class="extra"><h2>Winning patterns</h2><p>Complete any one of these to win.</p><div id="pshow"></div></section>
@@ -251,9 +251,11 @@ const open=(code,host)=>{location.search="?room="+code+(host?"&h=1":"")};
 if(!ROOM){
 $("mk").onclick=async()=>{const pin=$("np").value.trim();if(!/^\d{6}$/.test(pin)){$("lbmsg").textContent="Kailangan ng 6 na numero.";return}
 $("mk").disabled=true;const r=await sb.rpc("create_room",{p_pin:pin});if(r.error){$("mk").disabled=false;$("lbmsg").textContent="Hindi nagawa ang room: "+r.error.message;return}open(r.data,true)};
-$("jh").onclick=()=>$("jgo").onclick(null,true);
-$("jgo").onclick=async(e,host)=>{const code=$("jc").value.trim().toUpperCase();const r=await sb.from("rooms").select("code").eq("code",code).maybeSingle();
-if(r.error||!r.data){$("lbmsg").textContent=r.error?"Hindi ma-check: "+r.error.message:"Walang room na "+code+".";return}open(code,host===true)};
+$("jh").onclick=async()=>{const code=$("hc").value.trim().toUpperCase(),pin=$("hp").value.trim();if(!code||!/^\d{6}$/.test(pin)){$("hmsg").textContent="Ilagay ang room code at 6-digit PIN.";return}
+$("hmsg").textContent="Sinusuri…";const r=await sb.rpc("claim_host",{p_code:code,p_pin:pin});
+if(r.error||!r.data){$("hmsg").textContent=r.error?"Error: "+r.error.message:"Mali ang room code o PIN, o naka-lock muna ito nang 15 minuto.";return}open(code,true)};
+$("jgo").onclick=async()=>{const code=$("jc").value.trim().toUpperCase();const r=await sb.from("rooms").select("code").eq("code",code).maybeSingle();
+if(r.error||!r.data){$("lbmsg").textContent=r.error?"Hindi ma-check: "+r.error.message:"Walang room na "+code+".";return}open(code)};
 return {lobby:true}}
 const room=await sb.from("rooms").select("host").eq("code",ROOM).maybeSingle();if(room.error)throw room.error;
 if(!room.data){location.search="";return {lobby:true}}
@@ -262,7 +264,7 @@ const admin=HOSTMODE&&room.data.host===id;
 $("roombar").hidden=false;$("rcode").textContent=ROOM;$("leave").onclick=()=>{location.search=""};
 $("invite").onclick=async()=>{const u=location.origin+location.pathname+"?room="+ROOM;try{await navigator.clipboard.writeText(u);$("invite").textContent="Nakopya na!"}catch(e){prompt("Kopyahin ang link:",u)}};
 $("hostlogin").hidden=admin||!HOSTMODE;$("login").open=true;$("logout").hidden=!admin;
-$("logout").onclick=async()=>{if(!confirm("Mag-logout bilang host? Kailangan ang PIN para makabalik."))return;await sb.auth.signOut({scope:"local"});location.search="?room="+ROOM};
+$("logout").onclick=async()=>{if(!confirm("Mag-logout bilang host? Kailangan ang PIN para makabalik."))return;await sb.auth.signOut({scope:"local"});location.search=""};
 $("go").onclick=async()=>{$("lmsg").textContent="Sinusuri…";const r=await sb.rpc("claim_host",{p_code:ROOM,p_pin:$("pw").value.trim()});
 if(r.error||!r.data){$("lmsg").textContent=r.error?"Error: "+r.error.message:"Mali ang PIN, o naka-lock muna ito nang 15 minuto.";return}location.reload()};
 const reloads=[],watched=[],refresh=()=>{if(!document.hidden)reloads.forEach(f=>f())};document.addEventListener("visibilitychange",refresh);addEventListener("pageshow",refresh);addEventListener("online",refresh);
