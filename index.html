@@ -53,10 +53,11 @@ main.focus:not(.open)>.extra{display:none}main.focus>header{order:-2}main.focus>
 #conf i{position:absolute;top:-20px;width:10px;height:16px;animation:fall 3s linear infinite}@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}@media(prefers-reduced-motion:reduce){#conf{display:none}}
 #pshow{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}#pshow>div{width:150px}#plib{max-height:300px;overflow:auto;text-align:left;margin-bottom:14px}#plib>div{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}#plib label{flex:1;display:flex;align-items:center;gap:10px;margin:0;min-height:48px}#plib input{width:22px;height:22px;min-height:0;margin:0}
 .mini i:nth-child(13),.mini button:nth-child(13){background:#fff!important;display:grid;place-items:center;padding:0;opacity:1}.mini i:nth-child(13)::after,.mini button:nth-child(13)::after{content:"★";color:#b9284c;font:normal 18px/1 sans-serif}
+#winbox{background:linear-gradient(180deg,#fffefb,#fbf1d5);box-shadow:0 0 0 6px #0e3a3c,0 24px 60px #000a;padding:30px 20px}.cup{font-size:56px;line-height:1}.kick{margin:8px 0 0;letter-spacing:.3em;text-transform:uppercase;font-size:14px;color:#7a5c14;font-weight:600}#wname{margin:14px 0;padding:14px 0;border-block:1px solid #c9a34e}
 </style>
 <main>
 <header><h1>Bingo Royale</h1><p id="status">Connecting…</p><p id="phase" aria-live="polite"></p></header>
-<section class="extra"><div class="wheel"><canvas id="cv" width="760" height="760"></canvas><div id="ball" aria-live="polite">–</div></div><p id="recent"></p><div id="ctl" hidden><button class="main" id="start">Start game</button><button class="main" id="draw">Draw</button><button id="reset">Clear / New game</button></div><button id="voice">Sound: on</button></section>
+<section class="extra"><div class="wheel"><canvas id="cv" width="760" height="760"></canvas><div id="ball" aria-live="polite">–</div></div><p id="recent"></p><div id="ctl" hidden><button class="main" id="start">Start game</button><button class="main" id="draw">Draw</button><button id="reset">Clear / New game</button><button id="format">Format (remove names and cards)</button></div><button id="voice">Sound: on</button></section>
 <section class="extra"><h2>Winning patterns</h2><p>Complete any one of these to win.</p><div id="pshow"></div></section>
 <section class="wide" id="claimbox" hidden><h2>Someone called BINGO!</h2><div id="claims" aria-live="assertive"></div></section>
 <section class="wide" id="who"><h2>What is your name?</h2><input id="nm" maxlength="24" placeholder="Name" aria-label="Name"><input id="rc" inputmode="numeric" maxlength="4" placeholder="Card code (only if returning)" aria-label="Card code"><button class="main" id="join">Join</button><p id="jmsg" aria-live="polite"></p></section>
@@ -70,7 +71,7 @@ main.focus:not(.open)>.extra{display:none}main.focus>header{order:-2}main.focus>
 <h2>Check a BINGO card</h2><input id="vn" type="number" min="1" max="100" placeholder="Card #" aria-label="Card number"><button id="verify">Check</button><p id="vout" aria-live="polite"></p></details></section>
 <section class="wide extra"><details id="login"><summary>Admin login</summary><input id="em" type="email" placeholder="Email" aria-label="Email"><input id="pw" type="password" placeholder="Password" aria-label="Password"><button id="go">Log in</button><p id="lmsg"></p></details><button id="out" hidden>Log out</button></section>
 </main>
-<div id="win" role="alertdialog" aria-labelledby="wname" hidden><div id="conf" aria-hidden="true"></div><div id="winbox"><h2>BINGO!</h2><p id="wname"></p><button class="main" id="wclose">Close</button></div></div>
+<div id="win" role="alertdialog" aria-labelledby="wname" hidden><div id="conf" aria-hidden="true"></div><div id="winbox"><div class="cup" aria-hidden="true">🏆</div><p class="kick">Congratulations</p><h2>BINGO!</h2><p id="wname"></p><button class="main" id="wclose">Close</button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const $=id=>document.getElementById(id),L="BINGO",cv=$("cv"),c=cv.getContext("2d"),five=[0,1,2,3,4];
@@ -121,7 +122,7 @@ function markTaken(){const t=taken(),sel=$("num");[...sel.options].forEach(o=>{c
 if(sel.selectedOptions[0]?.disabled){const free=[...sel.options].find(o=>!o.disabled);if(free)sel.value=free.value}}
 let got=false,restored=false;
 function restore(){if(restored||!got||!loaded)return;restored=true;const q=players.find(q=>q.uid===uid&&q.round===G.round);if(!q||me.picks.length||!Array.isArray(q.picks)||!q.picks.length)return;
-me={name:q.name,picks:q.picks,at:q.at||{},marks:q.marks||{},round:G.round,code:q.code,from:q.from,moved:q.moved};store()}
+me={name:q.name,picks:q.picks,at:q.at||{},marks:q.marks||{},round:G.round,format:G.format,code:q.code,from:q.from,moved:q.moved};store()}
 function settle(){if(!loaded||G.started)return;const lost=me.picks.filter(k=>others().some(q=>{if(!q.picks.includes(k))return false;const a=q.at?.[k]||0,b=me.at?.[k]||0;return a<b||a===b&&q.uid<uid}));
 if(!lost.length)return;me.picks=me.picks.filter(k=>!lost.includes(k));store();$("bmsg").textContent="";alert("Someone else got Card #"+lost.join(", #")+". Please pick another.")}
 function drawCards(){restore();if(loaded&&!G.started&&me.picks.length>G.max){me.picks=me.picks.slice(0,G.max);store()}if(me.name&&!me.code){me.code=String(1000+Math.floor(Math.random()*9000));store()}sync();focusView();markTaken();$("cards").replaceChildren(...me.picks.map(k=>{const card=makeCard(k),m=marked(k),box=el("div"),g=el("div");g.className="g";
@@ -145,53 +146,50 @@ function labels(){$("spv").textContent=$("spd").value+" spins per second (averag
 ["spd","dur"].forEach(i=>{$(i).oninput=labels;$(i).onchange=()=>save({[i]:+$(i).value})});
 let claims=[],uid="local",cdb=null,heard=new Set(),sure=false;
 function say(t){if(!voice||!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang="en-US";u.volume=1;u.rate=.8;speechSynthesis.speak(u)}
-function showClaims(){const now=claims.filter(q=>q.round===G.round&&Number.isInteger(q.k)&&q.k>=1&&q.k<=100&&Array.isArray(q.marks));$("claimbox").hidden=!now.length;
+function showClaims(){const now=claims.filter(q=>q.round===G.round&&Number.isInteger(q.k)&&q.k>=1&&q.k<=100&&Array.isArray(q.marks));$("claimbox").hidden=!isHost||!now.length;
 $("claims").replaceChildren(...now.map(q=>{const card=makeCard(q.k),ok=wins(card,(n,i)=>q.marks.includes(i)&&G.seq.includes(n)),name=String(q.name).slice(0,24),d=el("div",name+" · Card #"+q.k+(ok?" · matches the pattern":" · does NOT match")),g=el("div");g.className="mini";
-card.forEach((n,i)=>{const x=el("i");if(!n||q.marks.includes(i))x.className="on";g.append(x)});d.append(g);if(isHost&&ok){const done=G.wins.some(w=>w.uid===q.uid&&w.k===q.k),x=el("button",done?"Confirmed":"Correct, declare winner");x.className="main";x.disabled=done;x.onclick=()=>{x.disabled=true;save({wins:[...G.wins,{uid:q.uid,name,k:q.k}]}).then(showClaims)};d.append(x)}const key=q.uid+q.round;if(!heard.has(key)){heard.add(key);alarm();say("Bingo call from "+name)}return d}));drawCards()}
+card.forEach((n,i)=>{const x=el("i");if(!n||q.marks.includes(i))x.className="on";g.append(x)});d.append(g);if(isHost&&ok){const done=G.wins.some(w=>w.uid===q.uid&&w.k===q.k),x=el("button",done?"Confirmed":"Correct, declare winner");x.className="main";x.disabled=done;x.onclick=()=>{x.disabled=true;save({wins:[...G.wins,{uid:q.uid,name,k:q.k}]}).then(showClaims)};d.append(x)}const key=q.uid+q.round+q.k;if(isHost&&!heard.has(key)){heard.add(key);alarm();say("Bingo call from "+name);setTimeout(()=>$("claimbox").scrollIntoView({behavior:"smooth"}),100)}return d}));drawCards()}
 $("join").onclick=()=>{const v=$("nm").value.trim(),code=$("rc").value.trim();if(!v){$("nm").placeholder="Enter your name first";return}
 if(code){if(!loaded||!got){$("jmsg").textContent="Still connecting. Try again in a few seconds.";return}
 const q=live().find(q=>q.round===G.round&&String(q.name).toLowerCase()===v.toLowerCase()&&q.code===code&&Array.isArray(q.picks)&&q.picks.length);
 if(!q){$("jmsg").textContent="No card found. Check your name and code.";return}
-me={name:q.name,picks:q.picks,at:q.at||{},marks:q.marks||{},round:G.round,code,from:q.uid===uid?q.from:q.uid,moved:Date.now()}}else me.name=v;
+me={name:q.name,picks:q.picks,at:q.at||{},marks:q.marks||{},round:G.round,format:G.format,code,from:q.uid===uid?q.from:q.uid,moved:Date.now()}}else me.name=v;
 $("jmsg").textContent="";store();drawCards();say("Enjoy the game, "+me.name)};
 $("bingo").onclick=async()=>{const k=me.picks.find(k=>{const m=marked(k);return wins(makeCard(k),(n,i)=>m.includes(i)&&shown.includes(n))});
 if(!k){$("bmsg").textContent="Your card does not match a pattern yet.";return}
 if(!sure){sure=true;$("bmsg").textContent="Winning pattern on Card #"+k+". Tap BINGO again to tell everyone.";return}sure=false;
 const q={uid,name:me.name,round:G.round,k,marks:marked(k)};$("bingo").disabled=true;
-try{if(cdb)await cdb.doc("claims/"+uid).set(q);else{claims=[q];showClaims()}}catch(e){$("bingo").disabled=false;$("bmsg").textContent="Not sent. Ask the host to give you access to join, then try again."}};
+try{if(cdb)await cdb.doc("claims/"+uid).set(q);else{claims=[q];showClaims()}$("bmsg").textContent="Your BINGO was sent.";alert("BINGO sent! Wait for the admin.\nNaipadala na ang BINGO mo.")}catch(e){$("bingo").disabled=false;$("bmsg").textContent="Not sent. Tap BINGO again.";alert("BINGO was NOT sent: "+(e&&e.message||"no connection")+"\nHindi naipadala. Pindutin ulit ang BINGO.")}};
 let players=[],isHost=false,ac=null,alarmed=new Set(),sentKey="",sending=false;
 addEventListener("pointerdown",()=>{try{ac??=new AudioContext();ac.resume()}catch(e){}});
 function alarm(){if(!ac)return;for(let i=0;i<8;i++){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.28;o.type="square";o.frequency.value=i%2?660:990;g.gain.value=.25;o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.22)}}
 async function sync(){if(!cdb||!loaded||!got||!me.name||sending)return;const d={uid,name:me.name,picks:me.picks,at:me.at||{},marks:me.marks||{},round:G.round,code:me.code,from:me.from||"",moved:me.moved||0},key=JSON.stringify(d);if(key===sentKey)return;
 sending=true;let ok=false;try{await cdb.doc("players/"+uid).set(d);sentKey=key;ok=true}catch(e){const m=/CARD_TAKEN:(\d+)/.exec(e&&e.message||"");if(m){me.picks=me.picks.filter(k=>k!==+m[1]);store();sending=false;alert("Card #"+m[1]+" is already taken. Please choose another.\nMay nakakuha na ng card na ito.");drawCards();return}}sending=false;if(ok)sync()}
-function showHost(){if(!isHost||spinning)return;const lines=[],list=live().filter(q=>q.round===G.round&&Array.isArray(q.picks));let fresh=false;$("pc").textContent=list.length;
-$("plist").replaceChildren(...list.map(q=>{const name=String(q.name).slice(0,24),d=el("div");d.className="pl";d.append(el("b",name));
-q.picks.slice(0,6).filter(k=>Number.isInteger(k)&&k>=1&&k<=100).forEach(k=>{const card=makeCard(k),left=Math.min(...pat().sets.map(t=>t.filter(i=>i!==12&&!G.seq.includes(card[i])).length));
-d.append(el("p","Card #"+k+": "+(!G.started?"ready":left===0?"HAS BINGO":left===1?"one to go!":left+" to go")));
-if(G.started&&left<2){d.className="pl "+(left?"near":"hit");if(!left){lines.push("BINGO: "+name+" · Card #"+k);const key=q.uid+k+G.round;if(!alarmed.has(key)){alarmed.add(key);fresh=name}}}});return d}));
-if(!list.length)$("plist").append(el("p","No players yet."));$("alert").textContent=lines.join("\n");
-if(fresh){$("host").querySelector("details").open=true;alarm();say("Alert! We have a match. "+fresh)}}
+function showHost(){if(!isHost||spinning)return;const list=live().filter(q=>q.round===G.round&&Array.isArray(q.picks));$("pc").textContent=list.length;
+$("plist").replaceChildren(...list.map(q=>{const d=el("div");d.className="pl";d.append(el("b",String(q.name).slice(0,24)),el("p",q.picks.length?q.picks.slice(0,6).map(k=>"Card #"+k).join(", "):"No card yet"));return d}));
+if(!list.length)$("plist").append(el("p","No players yet."));$("alert").textContent=""}
 let lastTick=0,lastAt=0;
 function beep(freq,len,type="square"){if(!voice||!ac||ac.state!=="running")return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.8,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len)}
 function spin(){const n=G.seq.at(-1),id=++spinning,from=angle,T=Math.PI*2,to=from+((-Math.PI/2-(n-1)*T/75-from)%T+T)%T+T*Math.max(1,Math.round(G.spd*G.dur)),dur=G.dur*1000;let t0;$("ball").textContent="…";buttons();
 requestAnimationFrame(function f(t){if(id!==spinning)return;t0??=t;const q=Math.min((t-t0)/dur,1);angle=from+(to-from)*(1-(1-q)**4);wheel();const at=((Math.round((-Math.PI/2-angle)/(T/75))%75)+75)%75+1;$("ball").textContent=letter(at)+"-"+at;if(at!==lastAt&&t-lastTick>45){beep(at%2?1250:950,.06);lastAt=at;lastTick=t}
 if(q<1)return requestAnimationFrame(f);spinning=0;show();beep(1568,.9,"triangle");$("ball").animate([{transform:"scale(1)"},{transform:"scale(1.3)"},{transform:"scale(1)"}],700);say(letter(n)+", "+n+". Again, "+letter(n)+", "+n)})}
 function receive(d){const num=n=>Number.isInteger(n)&&n>0&&n<76,seq=(Array.isArray(d.seq)?d.seq:[]).filter(num);
-const clamp=(v,a,b,z)=>Number.isFinite(v)?Math.min(b,Math.max(a,v)):z;const next={spd:clamp(d.spd,.5,3,1.5),dur:clamp(d.dur,2,12,4),seq,round:d.round||0,started:!!d.started,max:clamp(Math.round(d.max),1,6,2),wins:(Array.isArray(d.wins)?d.wins:[]).filter(w=>w&&typeof w.name==="string"),actives:Array.isArray(d.actives)?d.actives.map(String):[String(d.active||"line")],custom:(Array.isArray(d.custom)?d.custom:[]).filter(p=>p&&Array.isArray(p.cells)&&p.cells.length)};
-const one=!first&&next.round===G.round&&seq.length===G.seq.length+1;const same=next.round===G.round&&seq.join()===G.seq.join();G=next;first=false;
+const clamp=(v,a,b,z)=>Number.isFinite(v)?Math.min(b,Math.max(a,v)):z;const next={spd:clamp(d.spd,.5,3,1.5),dur:clamp(d.dur,2,12,4),seq,round:d.round||0,format:d.format||0,started:!!d.started,max:clamp(Math.round(d.max),1,6,2),wins:(Array.isArray(d.wins)?d.wins:[]).filter(w=>w&&typeof w.name==="string"),actives:Array.isArray(d.actives)?d.actives.map(String):[String(d.active||"line")],custom:(Array.isArray(d.custom)?d.custom:[]).filter(p=>p&&Array.isArray(p.cells)&&p.cells.length)};
+const one=!first&&next.round===G.round&&seq.length===G.seq.length+1;const same=next.round===G.round&&seq.join()===G.seq.join();if(next.round!==G.round)sure=false;G=next;first=false;if((me.format||0)!==G.format){const had=!!me.name;me={name:"",picks:[],marks:{},round:G.round,format:G.format};store();sentKey="";$("nm").value=$("rc").value="";if(had&&!isHost)setTimeout(()=>alert("The admin formatted the game. Enter your name and pick a card again.\nNa-format ng admin ang laro. Ilagay ulit ang pangalan at pumili ng card."),100)}
 const newGame=me.round!==G.round&&me.picks.length>0&&!isHost;if(me.round!==G.round){me.marks={};me.round=G.round;store()}
 if(newGame&&!G.started)setTimeout(()=>alert("NEW GAME! You can change your card now, before the game starts.\nPuwede ka nang magpalit ng card bago mag-start."),100);
-sure=false;if(one)spin();else if(!(spinning&&same)){spinning=0;if(seq.length)angle=-Math.PI/2-(seq.at(-1)-1)*Math.PI*2/75;show()}showClaims();celebrate()}
+if(one)spin();else if(!(spinning&&same)){spinning=0;if(seq.length)angle=-Math.PI/2-(seq.at(-1)-1)*Math.PI*2/75;show()}showClaims();celebrate()}
 let seen="";
 function celebrate(){if(!G.wins.length){$("win").hidden=true;seen="";return}const key=G.round+":"+G.wins.length;if(key===seen)return;seen=key;
 $("wname").textContent=G.wins.map(w=>w.name.slice(0,24)+" · Card #"+w.k).join("\n");$("conf").replaceChildren(...Array.from({length:90},(_,i)=>{const p=el("i");p.style.cssText="left:"+Math.random()*100+"%;background:"+["#e0486a","#f3dc9b","#2f9d8f","#4a7bd0","#c99c48"][i%5]+";animation-delay:-"+Math.random()*3+"s;animation-duration:"+(2.5+Math.random()*2)+"s";return p}));
 $("win").hidden=false;say("Bingo! The winner is "+G.wins.at(-1).name)}
 $("wclose").onclick=()=>{$("win").hidden=true};
-function buttons(){const off=!loaded||busy||!!spinning;$("start").disabled=off||G.started;$("draw").disabled=off||!G.started||G.seq.length>=75;$("reset").disabled=off;$("spd").disabled=$("dur").disabled=off;
+function buttons(){const off=!loaded||busy||!!spinning;$("start").disabled=off||G.started;$("draw").disabled=off||!G.started||G.seq.length>=75;$("reset").disabled=$("format").disabled=off;$("spd").disabled=$("dur").disabled=off;
 ["psave","maxc"].forEach(i=>$(i).disabled=off||G.started);$("plib").querySelectorAll("input,button").forEach(x=>x.disabled=off||G.started)}
 async function save(change){const d={...G,...change};busy=true;buttons();let ok=true;try{if(ref)await ref.set(d);else receive(d)}catch(e){ok=false;$("status").textContent="Not saved. Only the host can do this; if you are the host, try again."}busy=false;buttons();return ok}
 $("start").onclick=()=>save({started:true});
 $("draw").onclick=()=>{const left=Array.from({length:75},(_,i)=>i+1).filter(n=>!G.seq.includes(n));save({seq:[...G.seq,left[Math.random()*left.length|0]]})};
+let armedF=false;$("format").onclick=()=>{const b=$("format"),t="Format (remove names and cards)";if(!armedF){armedF=true;b.textContent="Remove ALL names and cards? Tap again";setTimeout(()=>{armedF=false;b.textContent=t},3000);return}armedF=false;b.textContent=t;const now=Date.now();save({seq:[],wins:[],started:false,round:now,format:now})};
 $("reset").onclick=()=>{const b=$("reset");if(!armed){armed=true;b.textContent="Sure? Tap again";setTimeout(()=>{armed=false;b.textContent="Clear / New game"},3000);return}armed=false;b.textContent="Clear / New game";save({seq:[],wins:[],started:false,round:Date.now()})};
 for(let k=1;k<=6;k++){const o=el("option",k+" card");o.value=k;$("maxc").append(o)}
 $("maxc").onchange=()=>save({max:+$("maxc").value});
