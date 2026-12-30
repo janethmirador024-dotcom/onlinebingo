@@ -48,6 +48,7 @@ h2{font-size:25px}h2:after{content:"";display:block;width:64px;height:2px;margin
 .row span.on{background:radial-gradient(circle at 35% 30%,#ff9aae,#e0486a 55%,#b9284c);color:#fff;border-color:#fff;box-shadow:0 0 0 2px #d8b86c,0 4px 10px #b9284c66;font-weight:800}
 #alert:not(:empty){background:#b9284c;color:#fff;border-radius:16px;padding:14px;font-weight:600;font-size:20px;margin:10px 0;white-space:pre-line}.pl{text-align:left;border-bottom:1px solid var(--line);padding:10px 4px}.pl.near{background:#fff1c7}.pl.hit{background:#ffd9e0}
 main.focus:not(.open)>.extra{display:none}main.focus>header{order:-2}main.focus>#claimbox,main.focus>#mine{order:-1}#more{width:min(100%,360px);display:block;margin:12px auto 0}#more[hidden]{display:none}
+main.lobby>section:not(#lobby){display:none!important}#jc{text-transform:uppercase;text-align:center}#rcode{font-size:24px;letter-spacing:.15em;color:var(--ink)}
 #win{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:20px;background:#071a1ccc;overflow:hidden}#win[hidden]{display:none}
 #winbox{position:relative;z-index:1;width:min(100%,420px);max-height:80vh;overflow:auto;background:#fffdf6;border:5px solid #c9a34e;border-radius:24px;padding:24px 16px;text-align:center}#winbox h2{font-size:52px;color:#8e2438;margin:0}#wname{font:800 28px "Bodoni Moda",serif;color:#14363a;white-space:pre-line}
 #conf i{position:absolute;top:-20px;width:10px;height:16px;animation:fall 3s linear infinite}@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}@media(prefers-reduced-motion:reduce){#conf{display:none}}
@@ -62,6 +63,8 @@ input[type=range]{margin-inline:0}@media(max-width:480px){#nm,#pn,#pr{width:calc
 </style>
 <main>
 <header><h1>JMR Bingo Royale</h1><p id="status">Connecting…</p><p id="phase" aria-live="polite"></p></header>
+<section class="wide" id="lobby" hidden><h2>Sumali sa laro</h2><input id="jc" maxlength="6" placeholder="Room code" aria-label="Room code" autocapitalize="characters"><button class="main" id="jgo">Sumali</button><h2>Magpalaro (ikaw ang host)</h2><p>Gumawa ng 6-digit PIN. Itago ito para mabawi mo ang room sa ibang phone.</p><input id="np" inputmode="numeric" maxlength="6" placeholder="6-digit PIN" aria-label="Bagong PIN"><button class="main" id="mk">Gumawa ng room</button><p id="lbmsg" aria-live="polite"></p></section>
+<section class="wide" id="roombar" hidden><p>Room code: <b id="rcode"></b></p><button id="invite">Kopyahin ang invite link</button><button id="leave">Lumabas sa room</button></section>
 <section class="extra"><div class="wheel"><canvas id="cv" width="760" height="760"></canvas><div id="ball" aria-live="polite">–</div></div><p id="recent"></p><div id="ctl" hidden><button class="main" id="start">Start game</button><button class="main" id="draw">Draw</button><button id="reset">Clear / New game</button><button id="format">Format (remove names and cards)</button></div><button id="voice">Sound: on</button></section>
 <section class="extra"><h2>Winning patterns</h2><p>Complete any one of these to win.</p><div id="pshow"></div></section>
 <section class="wide" id="claimbox" hidden><h2>Someone called BINGO!</h2><div id="claims" aria-live="assertive"></div></section>
@@ -74,11 +77,12 @@ input[type=range]{margin-inline:0}@media(max-width:480px){#nm,#pn,#pr{width:calc
 <label>Spin speed: <output id="spv"></output><input id="spd" type="range" min="0.5" max="3" step="0.5"></label><label>Spin duration: <output id="duv"></output><input id="dur" type="range" min="2" max="12" step="1"></label>
 <h2>Create a pattern</h2><div class="mini" id="editor"></div><input id="pn" maxlength="30" placeholder="Pattern name" aria-label="Pattern name"><input id="pr" maxlength="120" placeholder="Rules (optional)" aria-label="Rules"><button id="psave">Save pattern</button><p id="pmsg" aria-live="polite"></p>
 <h2>Check a BINGO card</h2><input id="vn" type="number" min="1" max="100" placeholder="Card #" aria-label="Card number"><button id="verify">Check</button><p id="vout" aria-live="polite"></p></details></section>
-<section class="wide extra"><details id="login"><summary>Admin login</summary><input id="em" type="email" placeholder="Email" aria-label="Email"><input id="pw" type="password" placeholder="Password" aria-label="Password"><button id="go">Log in</button><p id="lmsg"></p></details><button id="out" hidden>Log out</button></section>
+<section class="wide extra" id="hostlogin" hidden><details id="login"><summary>Host ka ng room na ito?</summary><input id="pw" type="password" inputmode="numeric" maxlength="6" placeholder="Host PIN" aria-label="Host PIN"><button id="go">Pumasok bilang host</button><p id="lmsg"></p></details></section>
 </main>
 <div id="win" role="alertdialog" aria-labelledby="wname" hidden><div id="conf" aria-hidden="true"></div><div id="winbox"><div class="cup" aria-hidden="true">🏆</div><p class="kick">Congratulations</p><h2>BINGO!</h2><p id="wname"></p><button id="wview" aria-expanded="false" aria-controls="wcards">Tingnan ang card at pattern</button><div id="wcards" hidden></div><button class="main" id="wclose">Close</button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
+const ROOM=(new URLSearchParams(location.search).get("room")||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6),KEY="bingo2:"+ROOM;
 const $=id=>document.getElementById(id),L="BINGO",cv=$("cv"),c=cv.getContext("2d"),five=[0,1,2,3,4];
 let G={seq:[],round:0,started:false,custom:[],actives:["line"],spd:1.5,dur:4,max:2,wins:[],nos:[]},shown=[],angle=0,busy=false,ref=null,loaded=false,first=true,voice=true,spinning=0,armed=false,edit=new Set(),me={picks:[],marks:{},round:0};
 const letter=n=>L[Math.floor((n-1)/15)],el=(t,x)=>{const e=document.createElement(t);if(x!==undefined)e.textContent=x;return e};
@@ -115,8 +119,8 @@ const ring=(r,w,st)=>{c.beginPath();c.arc(0,0,r,0,7);c.lineWidth=w;c.strokeStyle
 
 function makeCard(k){let s=k*7919+13;const rnd=()=>(s=(s*48271)%2147483647)/2147483647,card=[];for(let i=0;i<9;i++)rnd();
 five.forEach(col=>{const p=Array.from({length:15},(_,i)=>col*15+i+1);five.forEach(r=>card[r*5+col]=p.splice(rnd()*p.length|0,1)[0])});card[12]=0;return card}
-const store=()=>{try{localStorage.bingo2=JSON.stringify(me)}catch(e){}};
-try{const s=JSON.parse(localStorage.bingo2);if(Array.isArray(s.picks))me=s}catch(e){}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(me))}catch(e){}};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s.picks))me=s}catch(e){}
 for(let k=1;k<=100;k++){const o=el("option","Card #"+k);o.value=k;$("num").append(o)}
 five.forEach(r=>{const d=el("div");d.className="row";d.append(el("b",L[r]));for(let n=r*15+1;n<=r*15+15;n++){const s=el("span",n);s.id="n"+n;d.append(s)}$("rows").append(d)});
 const wins=(card,ok)=>pat().sets.some(t=>t.every(i=>i===12||ok(card[i],i)));
@@ -223,24 +227,38 @@ $("verify").onclick=()=>{const k=+$("vn").value;$("vout").textContent=k>=1&&k<=1
 $("add").onclick=()=>{const k=+$("num").value;if(!G.started&&me.picks.length<G.max&&!me.picks.includes(k)&&!taken().has(k)){(me.at??={})[k]=Date.now();me.picks.push(k);store();drawCards()}};
 $("voice").onclick=()=>{voice=!voice;$("voice").textContent="Sound: "+(voice?"on":"off")};
 show();
+if(!ROOM){document.querySelector("main").classList.add("lobby");$("lobby").hidden=false}
 // ILAGAY DITO ang galing sa Supabase > Project Settings > API
 const SB_URL="https://pmlzitkmpfxxdciylejo.supabase.co",SB_KEY="sb_publishable_DF_iz1zve_NsanVW18maAw_UjxgT5-I";
 async function connect(){const sb=supabase.createClient(SB_URL,SB_KEY);
-$("go").onclick=async()=>{$("lmsg").textContent="Logging in…";try{const r=await sb.auth.signInWithPassword({email:$("em").value.trim(),password:$("pw").value});if(r.error){$("lmsg").textContent="Cannot log in: "+r.error.message;return}
-const a=await sb.from("admins").select("id").eq("id",r.data.user.id).maybeSingle();if(a.error||!a.data){$("lmsg").textContent="Password is correct, but this account is not an admin: "+(a.error?a.error.message:"not in the admins table.");return}location.reload()}catch(e){$("lmsg").textContent="Error: "+e.message}};
 let {data:{session}}=await sb.auth.getSession();
 if(!session){const r=await sb.auth.signInAnonymously();if(r.error)throw r.error;session=r.data.session}
-const id=session.user.id,admin=!!(await sb.from("admins").select("id").eq("id",id).maybeSingle()).data;
-let n=0;const reloads=[],refresh=()=>{if(!document.hidden)reloads.forEach(f=>f())};document.addEventListener("visibilitychange",refresh);addEventListener("pageshow",refresh);addEventListener("online",refresh);
-const watch=(load,fail)=>{const go=()=>load().then(()=>{if($("status").textContent.startsWith("Connection lost")||$("status").textContent.startsWith("Cannot load"))$("status").textContent="Live game"}).catch(fail);reloads.push(go);sb.channel("c"+n++).on("postgres_changes",{event:"*",schema:"public",table:"bingo"},go).subscribe(s=>{if(s==="SUBSCRIBED")go()});go()};
+const id=session.user.id;
+const open=code=>{location.search="?room="+code};
+if(!ROOM){
+$("mk").onclick=async()=>{const pin=$("np").value.trim();if(!/^\d{6}$/.test(pin)){$("lbmsg").textContent="Kailangan ng 6 na numero.";return}
+$("mk").disabled=true;const r=await sb.rpc("create_room",{p_pin:pin});if(r.error){$("mk").disabled=false;$("lbmsg").textContent="Hindi nagawa ang room: "+r.error.message;return}open(r.data)};
+$("jgo").onclick=async()=>{const code=$("jc").value.trim().toUpperCase();const r=await sb.from("rooms").select("code").eq("code",code).maybeSingle();
+if(r.error||!r.data){$("lbmsg").textContent=r.error?"Hindi ma-check: "+r.error.message:"Walang room na "+code+".";return}open(code)};
+return {lobby:true}}
+const room=await sb.from("rooms").select("host").eq("code",ROOM).maybeSingle();if(room.error)throw room.error;
+if(!room.data){location.search="";return {lobby:true}}
+const admin=room.data.host===id;
+$("roombar").hidden=false;$("rcode").textContent=ROOM;$("leave").onclick=()=>{location.search=""};
+$("invite").onclick=async()=>{const u=location.origin+location.pathname+"?room="+ROOM;try{await navigator.clipboard.writeText(u);$("invite").textContent="Nakopya na!"}catch(e){prompt("Kopyahin ang link:",u)}};
+$("hostlogin").hidden=admin;
+$("go").onclick=async()=>{$("lmsg").textContent="Sinusuri…";const r=await sb.rpc("claim_host",{p_code:ROOM,p_pin:$("pw").value.trim()});
+if(r.error||!r.data){$("lmsg").textContent=r.error?"Error: "+r.error.message:"Mali ang PIN, o naka-lock muna ito nang 15 minuto.";return}location.reload()};
+const reloads=[],watched=[],refresh=()=>{if(!document.hidden)reloads.forEach(f=>f())};document.addEventListener("visibilitychange",refresh);addEventListener("pageshow",refresh);addEventListener("online",refresh);
+const watch=(key,load,fail)=>{const go=()=>load().then(()=>{if($("status").textContent.startsWith("Connection lost")||$("status").textContent.startsWith("Cannot load"))$("status").textContent="Live game"}).catch(fail);reloads.push(go);watched.push({key,go});go()};
+// one realtime channel per device (fewer messages); reload only what changed
+sb.channel("room-"+ROOM).on("postgres_changes",{event:"*",schema:"public",table:"room_data",filter:"room=eq."+ROOM},e=>{const path=e&&e.new&&e.new.path||"";watched.forEach(w=>{if(path.startsWith(w.key))w.go()})}).subscribe(s=>{if(s==="SUBSCRIBED")refresh()});
 const snap=d=>({exists:!!d,data:()=>d&&d.data});
-const db={doc:path=>({set:async data=>{const {error}=await sb.from("bingo").upsert({path,data});if(error)throw error},
-onSnapshot:(cb,fail)=>watch(async()=>{const r=await sb.from("bingo").select("data").eq("path",path).maybeSingle();if(r.error)throw r.error;cb(snap(r.data))},fail)}),
-collection:c=>({onSnapshot:(cb,fail)=>watch(async()=>{const r=await sb.from("bingo").select("data").like("path",c+"/%");if(r.error)throw r.error;cb({docs:r.data.map(snap)})},fail)})};
-$("out").hidden=!admin;$("login").hidden=admin;
-$("out").onclick=async()=>{await sb.auth.signOut();location.reload()};
+const db={doc:path=>({set:async data=>{const {error}=await sb.from("room_data").upsert({room:ROOM,path,data});if(error)throw error},
+onSnapshot:(cb,fail)=>watch(path,async()=>{const r=await sb.from("room_data").select("data").eq("room",ROOM).eq("path",path).maybeSingle();if(r.error)throw r.error;cb(snap(r.data))},fail)}),
+collection:c=>({onSnapshot:(cb,fail)=>watch(c+"/",async()=>{const r=await sb.from("room_data").select("data").eq("room",ROOM).like("path",c+"/%");if(r.error)throw r.error;cb({docs:r.data.map(snap)})},fail)})};
 return {db,user:{id:async()=>id,isOwner:async()=>admin}}}
-(async()=>{let sbx;try{sbx=await connect()}catch(e){$("status").textContent="Cannot connect to Supabase: "+e.message;drawCards();if(!$("go").onclick)$("go").onclick=()=>{$("lmsg").textContent="Supabase did not load. Open the app from its hosted link and check your internet."};return}const db=sbx.db;
+(async()=>{let sbx;try{sbx=await connect()}catch(e){$("status").textContent="Cannot connect to Supabase: "+e.message;drawCards();return}if(sbx.lobby){$("status").textContent="Gumawa o sumali sa isang room";$("phase").textContent="";return}const db=sbx.db;
 if(!db){loaded=true;$("status").textContent="Practice mode: the game is on this device only.";show();return}
 ref=db.doc("game/current");const user=sbx.user;if(user){uid=await user.id();cdb=db;isHost=await user.isOwner();$("host").hidden=$("ctl").hidden=!isHost;db.collection("players").onSnapshot(s=>{players=s.docs.map(d=>d.data());got=true;restore();settle();showHost();drawCards()},()=>{$("status").textContent="Cannot load players. Refresh the page."});sync()}
 db.collection("claims").onSnapshot(s=>{claims=s.docs.map(d=>d.data());showClaims()},()=>{$("status").textContent="Cannot load BINGO calls. Refresh the page."});
