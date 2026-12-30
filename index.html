@@ -121,10 +121,10 @@ box.className="card";box.append(el("div",(me.name||"")+" · Card #"+k));[...L].f
 card.forEach((n,i)=>{const b=el("button",n||"★"),on=!n||m.includes(i);b.className=on?"on":"";b.setAttribute("aria-pressed",on);
 b.onclick=()=>{if(!G.started||!n)return;const x=marked(k).slice(1);me.marks[k]=x.includes(i)?x.filter(y=>y!==i):[...x,i];sure=false;$("bmsg").textContent="";store();drawCards()};
 g.append(b)});box.append(g);
-if(!G.started){const x=el("button","Change / remove");x.style.color="#0b2325";x.onclick=()=>{me.picks=me.picks.filter(y=>y!==k);store();drawCards()};box.append(x)}return box}));
+if(!G.started){const x=el("button","Change / remove");x.style.color="#0b2325";x.onclick=()=>{if(G.started)return;me.picks=me.picks.filter(y=>y!==k);store();drawCards()};box.append(x)}return box}));
 $("pick").hidden=G.started||me.picks.length>=G.max;$("who").hidden=!!me.name&&(!G.started||me.picks.length>0);$("mine").hidden=!me.name;
 const sent=claims.some(q=>q.uid===uid&&q.round===G.round);$("bingo").hidden=!G.started||!me.picks.length;$("bingo").disabled=sent||!!spinning;if(sent)$("bmsg").textContent="Your BINGO was sent.";else if(!G.started)$("bmsg").textContent="";
-$("cardmsg").textContent=G.started?(me.picks.length?"Your card is locked. Tap the numbers drawn on the roulette.":"The game has started. Please wait for the next one."):"Pick up to "+G.max+" card(s) before the game starts.";if(me.picks.length)$("cardmsg").textContent+=" Your card code: "+me.code+" (take a screenshot).";if(!loaded)$("cardmsg").textContent+=" Not connected to the live game yet. See the message above."}
+$("cardmsg").textContent=G.started?(me.picks.length?"Your card is locked. Tap the numbers drawn on the roulette.":"The game has started. Please wait for the next one."):"Pick up to "+G.max+" card(s) before the game starts. You can still change your card.";if(me.picks.length)$("cardmsg").textContent+=" Your card code: "+me.code+" (take a screenshot).";if(!loaded)$("cardmsg").textContent+=" Not connected to the live game yet. See the message above."}
 function focusView(){const on=!!me.name&&me.picks.length>0&&!isHost,m=document.querySelector("main");m.classList.toggle("focus",on);if(!on)m.classList.remove("open");
 const open=m.classList.contains("open");$("more").hidden=!on;$("more").setAttribute("aria-expanded",open);$("more").textContent=open?"Hide pattern and roulette":"Show pattern and roulette"}
 $("more").onclick=()=>{const open=document.querySelector("main").classList.toggle("open");focusView();if(open)$("cv").scrollIntoView({behavior:"smooth",block:"center"})};
@@ -171,7 +171,8 @@ if(q<1)return requestAnimationFrame(f);spinning=0;show();beep(1568,.9,"triangle"
 function receive(d){const num=n=>Number.isInteger(n)&&n>0&&n<76,seq=(Array.isArray(d.seq)?d.seq:[]).filter(num);
 const clamp=(v,a,b,z)=>Number.isFinite(v)?Math.min(b,Math.max(a,v)):z;const next={spd:clamp(d.spd,.5,3,1.5),dur:clamp(d.dur,2,12,4),seq,round:d.round||0,started:!!d.started,max:clamp(Math.round(d.max),1,6,2),wins:(Array.isArray(d.wins)?d.wins:[]).filter(w=>w&&typeof w.name==="string"),actives:Array.isArray(d.actives)?d.actives.map(String):[String(d.active||"line")],custom:(Array.isArray(d.custom)?d.custom:[]).filter(p=>p&&Array.isArray(p.cells)&&p.cells.length)};
 const one=!first&&next.round===G.round&&seq.length===G.seq.length+1;const same=next.round===G.round&&seq.join()===G.seq.join();G=next;first=false;
-if(me.round!==G.round){me.marks={};me.round=G.round;store()}
+const newGame=me.round!==G.round&&me.picks.length>0&&!isHost;if(me.round!==G.round){me.marks={};me.round=G.round;store()}
+if(newGame&&!G.started)setTimeout(()=>alert("NEW GAME! You can change your card now, before the game starts.\nPuwede ka nang magpalit ng card bago mag-start."),100);
 sure=false;if(one)spin();else if(!(spinning&&same)){spinning=0;if(seq.length)angle=-Math.PI/2-(seq.at(-1)-1)*Math.PI*2/75;show()}showClaims();celebrate()}
 let seen="";
 function celebrate(){if(!G.wins.length){$("win").hidden=true;seen="";return}const key=G.round+":"+G.wins.length;if(key===seen)return;seen=key;
