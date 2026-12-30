@@ -55,6 +55,10 @@ main.focus:not(.open)>.extra{display:none}main.focus>header{order:-2}main.focus>
 .mini i:nth-child(13),.mini button:nth-child(13){background:#fff!important;display:grid;place-items:center;padding:0;opacity:1}.mini i:nth-child(13)::after,.mini button:nth-child(13)::after{content:"★";color:#b9284c;font:normal 18px/1 sans-serif}
 #winbox{background:linear-gradient(180deg,#fffefb,#fbf1d5);box-shadow:0 0 0 6px #0e3a3c,0 24px 60px #000a;padding:30px 20px}.cup{font-size:56px;line-height:1}.kick{margin:8px 0 0;letter-spacing:.3em;text-transform:uppercase;font-size:14px;color:#7a5c14;font-weight:600}#wname{margin:14px 0;padding:14px 0;border-block:1px solid #c9a34e}
 #colors{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:8px 0}#colors[hidden]{display:none}#colors span{width:100%;font-size:14px}#colors button{width:40px;height:40px;min-height:0;flex:none;padding:0;margin:0;border-radius:50%;border:2px solid #c9a34e}#colors button[aria-pressed="true"]{box-shadow:0 0 0 3px #0b2325}#cards .card{background:linear-gradient(160deg,#fffdf6,var(--tint,#f1e4c2));outline-color:var(--head,#8f6b2c);box-shadow:0 0 0 5px var(--head,#8f6b2c),0 10px 24px #5a421040}#cards .card .g b{background:var(--head,#0e3a3c);color:#fff3cc}
+#wclose{position:sticky;bottom:0}.wc{margin:12px auto;max-width:250px;color:#14363a}.wc .g b{background:#0e3a3c;color:#fff3cc;border-radius:6px;padding:3px 0;font:800 16px "Bodoni Moda",serif}.wc .g span{aspect-ratio:1;display:grid;place-items:center;border-radius:50%;border:1px solid #c9ab69;background:#fff;font:600 16px "Bodoni Moda",serif}.wc .g span.on{background:#b9284c;color:#fff;border-color:#b9284c;box-shadow:0 0 0 2px #f3dc9b;font-weight:800}.wc p{color:#14363a;font-weight:600}.wc .g span.bad{background:#ffe9ad;border:2px dashed #8e2438;color:#8e2438;font-size:14px}#claims .wc p{font-size:14px}.wc .g span.miss{background:#ffe9ad;border:2px solid #c28a16}.wc .g span.bad{background:#fff}.card .cb{width:100%;margin:8px 0 0}
+/* fit: no stray overflow; wide screens show the drawn board as 5 compact rows */
+input[type=range]{margin-inline:0}@media(max-width:480px){#nm,#pn,#pr{width:calc(100% - 6px)}}
+@media(min-width:700px){#rows{grid-template-columns:minmax(0,1fr);max-width:760px;gap:6px}.row{flex-direction:row;padding:4px 10px 4px 4px;gap:3px}.row b{margin:0 4px 0 0;width:34px;height:34px;flex:none;font-size:19px}.row span{flex:1;min-width:0;width:auto;max-width:36px;height:auto;aspect-ratio:1;font-size:clamp(12px,1.5vw,16px);margin-inline:auto}}
 </style>
 <main>
 <header><h1>JMR Bingo Royale</h1><p id="status">Connecting…</p><p id="phase" aria-live="polite"></p></header>
@@ -72,11 +76,11 @@ main.focus:not(.open)>.extra{display:none}main.focus>header{order:-2}main.focus>
 <h2>Check a BINGO card</h2><input id="vn" type="number" min="1" max="100" placeholder="Card #" aria-label="Card number"><button id="verify">Check</button><p id="vout" aria-live="polite"></p></details></section>
 <section class="wide extra"><details id="login"><summary>Admin login</summary><input id="em" type="email" placeholder="Email" aria-label="Email"><input id="pw" type="password" placeholder="Password" aria-label="Password"><button id="go">Log in</button><p id="lmsg"></p></details><button id="out" hidden>Log out</button></section>
 </main>
-<div id="win" role="alertdialog" aria-labelledby="wname" hidden><div id="conf" aria-hidden="true"></div><div id="winbox"><div class="cup" aria-hidden="true">🏆</div><p class="kick">Congratulations</p><h2>BINGO!</h2><p id="wname"></p><button class="main" id="wclose">Close</button></div></div>
+<div id="win" role="alertdialog" aria-labelledby="wname" hidden><div id="conf" aria-hidden="true"></div><div id="winbox"><div class="cup" aria-hidden="true">🏆</div><p class="kick">Congratulations</p><h2>BINGO!</h2><p id="wname"></p><button id="wview" aria-expanded="false" aria-controls="wcards">Tingnan ang card at pattern</button><div id="wcards" hidden></div><button class="main" id="wclose">Close</button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const $=id=>document.getElementById(id),L="BINGO",cv=$("cv"),c=cv.getContext("2d"),five=[0,1,2,3,4];
-let G={seq:[],round:0,started:false,custom:[],actives:["line"],spd:1.5,dur:4,max:2,wins:[]},shown=[],angle=0,busy=false,ref=null,loaded=false,first=true,voice=true,spinning=0,armed=false,edit=new Set(),me={picks:[],marks:{},round:0};
+let G={seq:[],round:0,started:false,custom:[],actives:["line"],spd:1.5,dur:4,max:2,wins:[],nos:[]},shown=[],angle=0,busy=false,ref=null,loaded=false,first=true,voice=true,spinning=0,armed=false,edit=new Set(),me={picks:[],marks:{},round:0};
 const letter=n=>L[Math.floor((n-1)/15)],el=(t,x)=>{const e=document.createElement(t);if(x!==undefined)e.textContent=x;return e};
 const base=[{id:"line",name:"One line",rule:"Any line: across, down or diagonal.",sets:[...five.map(a=>five.map(i=>a*5+i)),...five.map(a=>five.map(i=>i*5+a)),five.map(i=>i*6),five.map(i=>i*4+4)]},
 {id:"corners",name:"Four corners",sets:[[0,4,20,24]]},{id:"x",name:"Letter X",sets:[[0,6,12,18,24,4,8,16,20]]},{id:"full",name:"Blackout",rule:"Fill the whole card.",sets:[[...Array(25).keys()]]}];
@@ -131,9 +135,11 @@ box.className="card";box.append(el("div",(me.name||"")+" · Card #"+k));[...L].f
 card.forEach((n,i)=>{const b=el("button",n||"★"),on=!n||m.includes(i);b.className=on?"on":"";b.setAttribute("aria-pressed",on);
 b.onclick=()=>{if(!G.started||!n)return;const x=marked(k).slice(1);me.marks[k]=x.includes(i)?x.filter(y=>y!==i):[...x,i];sure=false;$("bmsg").textContent="";store();drawCards()};
 g.append(b)});box.append(g);
+if(G.started&&me.picks.length>1){const x=el("button","BINGO! Card #"+k);x.className="main cb";x.onclick=()=>callBingo(k);box.append(x)}
 if(!G.started){const x=el("button","Change / remove");x.style.color="#0b2325";x.onclick=()=>{if(G.started)return;me.picks=me.picks.filter(y=>y!==k);store();drawCards()};box.append(x)}return box}));
 $("pick").hidden=G.started||me.picks.length>=G.max;$("who").hidden=!!me.name&&(!G.started||me.picks.length>0);$("mine").hidden=!me.name;$("colors").hidden=!me.picks.length;
-const sent=claims.some(q=>q.uid===uid&&q.round===G.round);$("bingo").hidden=!G.started||!me.picks.length;$("bingo").disabled=sent||!!spinning;if(sent)$("bmsg").textContent="Your BINGO was sent.";else if(!G.started)$("bmsg").textContent="";
+const mine=claims.find(q=>q.uid===uid&&q.round===G.round),no=!!mine&&rejected(mine),sent=!!mine&&!no;
+if(no&&!isHost&&told!==mine.round+":"+mine.t){told=mine.round+":"+mine.t;$("bmsg").textContent="Hindi tinanggap ng admin ang BINGO mo. Ituloy ang laro.";setTimeout(()=>alert("Not a winner. The game continues.\nHindi tinanggap ng admin ang BINGO mo. Ituloy ang laro."),100)}$("bingo").hidden=!G.started||me.picks.length!==1;$("bingo").disabled=sent||!!spinning;$("cards").querySelectorAll(".cb").forEach(b=>b.disabled=sent||!!spinning);if(sent)$("bmsg").textContent="Your BINGO was sent.";else if(!G.started)$("bmsg").textContent="";
 $("cardmsg").textContent=G.started?(me.picks.length?"Your card is locked. Tap the numbers drawn on the roulette.":"The game has started. Please wait for the next one."):"Pick up to "+G.max+" card(s) before the game starts. You can still change your card.";if(me.picks.length)$("cardmsg").textContent+=" Your card code: "+me.code+" (take a screenshot).";if(!loaded)$("cardmsg").textContent+=" Not connected to the live game yet. See the message above."}
 function focusView(){const on=!!me.name&&me.picks.length>0&&!isHost,m=document.querySelector("main");m.classList.toggle("focus",on);if(!on)m.classList.remove("open");
 const open=m.classList.contains("open");$("more").hidden=!on;$("more").setAttribute("aria-expanded",open);$("more").textContent=open?"Hide pattern and roulette":"Show pattern and roulette"}
@@ -147,20 +153,24 @@ function labels(){$("spv").textContent=$("spd").value+" spins per second (averag
 ["spd","dur"].forEach(i=>{$(i).oninput=labels;$(i).onchange=()=>save({[i]:+$(i).value})});
 let claims=[],uid="local",cdb=null,heard=new Set(),sure=false;
 function say(t){if(!voice||!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang="en-US";u.volume=1;u.rate=.8;speechSynthesis.speak(u)}
-function showClaims(){const now=claims.filter(q=>q.round===G.round&&Number.isInteger(q.k)&&q.k>=1&&q.k<=100&&Array.isArray(q.marks));$("claimbox").hidden=!isHost||!now.length;
-$("claims").replaceChildren(...now.map(q=>{const card=makeCard(q.k),ok=wins(card,(n,i)=>q.marks.includes(i)&&G.seq.includes(n)),name=String(q.name).slice(0,24),d=el("div",name+" · Card #"+q.k+(ok?" · matches the pattern":" · does NOT match")),g=el("div");g.className="mini";
-card.forEach((n,i)=>{const x=el("i");if(!n||q.marks.includes(i))x.className="on";g.append(x)});d.append(g);if(isHost&&ok){const done=G.wins.some(w=>w.uid===q.uid&&w.k===q.k),x=el("button",done?"Confirmed":"Correct, declare winner");x.className="main";x.disabled=done;x.onclick=()=>{x.disabled=true;save({wins:[...G.wins,{uid:q.uid,name,k:q.k}]}).then(showClaims)};d.append(x)}const key=q.uid+q.round+q.k;if(isHost&&!heard.has(key)){heard.add(key);alarm();say("Bingo call from "+name);setTimeout(()=>$("claimbox").scrollIntoView({behavior:"smooth"}),100)}return d}));drawCards()}
+// BINGO calls the admin turned down; kept in the game state so only the admin writes it
+const rejected=q=>G.nos.some(x=>x.uid===q.uid&&x.round===q.round&&x.t===(q.t||0));let told="";
+function showClaims(){const now=claims.filter(q=>q.round===G.round&&!rejected(q)&&Number.isInteger(q.k)&&q.k>=1&&q.k<=100&&Array.isArray(q.marks));$("claimbox").hidden=!isHost||!now.length;
+$("claims").replaceChildren(...now.map(q=>{const card=makeCard(q.k),ok=wins(card,(n,i)=>q.marks.includes(i)&&G.seq.includes(n)),name=String(q.name).slice(0,24),d=el("div",name+" · Card #"+q.k+(ok?" · matches the pattern":" · does NOT match")),box=el("div");box.className="wc";
+box.append(cardGrid(card,(n,i)=>!n?"on":!q.marks.includes(i)?(G.seq.includes(n)?"miss":""):G.seq.includes(n)?"on":"bad"),el("p","Pula = may marka at na-draw. ✕ = may marka pero HINDI na-draw. Dilaw = na-draw pero walang marka."));d.append(box);if(isHost){const done=G.wins.some(w=>w.uid===q.uid&&w.k===q.k),x=el("button",done?"Confirmed":"Correct, declare winner");x.className="main";x.disabled=done;let again=ok;x.onclick=()=>{if(!again){again=true;x.textContent="Walang tugmang pattern. Sigurado? Pindutin ulit";return}x.disabled=true;const good=(n,i)=>q.marks.includes(i)&&G.seq.includes(n);save({wins:[...G.wins,{uid:q.uid,name,k:q.k,...(hit(card,good)||{p:"Desisyon ng admin",cells:card.map((n,i)=>i).filter(i=>i===12||good(card[i],i))})}]}).then(showClaims)};d.append(x)}if(isHost&&!G.wins.some(w=>w.uid===q.uid&&w.k===q.k)){const x=el("button","Do not declare winner");x.onclick=()=>{x.disabled=true;save({nos:[...G.nos,{uid:q.uid,round:q.round,t:q.t||0}]}).then(showClaims)};d.append(x)}const key=q.uid+q.round+q.k+":"+(q.t||0);if(isHost&&!heard.has(key)){heard.add(key);alarm();say("Bingo call from "+name);setTimeout(()=>$("claimbox").scrollIntoView({behavior:"smooth"}),100)}return d}));drawCards()}
 $("join").onclick=()=>{const v=$("nm").value.trim(),code=$("rc").value.trim();if(!v){$("nm").placeholder="Enter your name first";return}
 if(code){if(!loaded||!got){$("jmsg").textContent="Still connecting. Try again in a few seconds.";return}
 const q=live().find(q=>q.round===G.round&&String(q.name).toLowerCase()===v.toLowerCase()&&q.code===code&&Array.isArray(q.picks)&&q.picks.length);
 if(!q){$("jmsg").textContent="No card found. Check your name and code.";return}
 me={name:q.name,picks:q.picks,at:q.at||{},marks:q.marks||{},round:G.round,format:G.format,code,from:q.uid===uid?q.from:q.uid,moved:Date.now()}}else me.name=v;
 $("jmsg").textContent="";store();drawCards();say("Enjoy the game, "+me.name)};
-$("bingo").onclick=async()=>{const k=me.picks.find(k=>{const m=marked(k);return wins(makeCard(k),(n,i)=>m.includes(i)&&shown.includes(n))});
-if(!k){$("bmsg").textContent="Your card does not match a pattern yet.";return}
-if(!sure){sure=true;$("bmsg").textContent="Winning pattern on Card #"+k+". Tap BINGO again to tell everyone.";return}sure=false;
-const q={uid,name:me.name,round:G.round,k,marks:marked(k)};$("bingo").disabled=true;
-try{if(cdb)await cdb.doc("claims/"+uid).set(q);else{claims=[q];showClaims()}$("bmsg").textContent="Your BINGO was sent.";alert("BINGO sent! Wait for the admin.\nNaipadala na ang BINGO mo.")}catch(e){$("bingo").disabled=false;$("bmsg").textContent="Not sent. Tap BINGO again.";alert("BINGO was NOT sent: "+(e&&e.message||"no connection")+"\nHindi naipadala. Pindutin ulit ang BINGO.")}};
+// a player may call with 4 or more marked numbers (the free star does not count); the admin judges it
+async function callBingo(k){const n=marked(k).filter(i=>i!==12).length;
+if(n<4){sure=false;const t="Kulang pa: "+n+" pa lang ang tantos sa Card #"+k+". Kailangan ng 4 pataas.";$("bmsg").textContent=t;alert(t);return}
+if(sure!==k){sure=k;$("bmsg").textContent="Card #"+k+" ang isusumite. Pindutin ulit ang BINGO para ipadala sa admin.";alert($("bmsg").textContent);return}sure=false;
+const q={uid,name:me.name,round:G.round,k,marks:marked(k),t:Date.now()};$("bingo").disabled=true;
+try{$("cards").querySelectorAll(".cb").forEach(b=>b.disabled=true);if(cdb)await cdb.doc("claims/"+uid).set(q);else{claims=[q];showClaims()}$("bmsg").textContent="Your BINGO was sent.";alert("BINGO sent! Wait for the admin.\nNaipadala na ang BINGO mo.")}catch(e){$("bingo").disabled=false;$("cards").querySelectorAll(".cb").forEach(b=>b.disabled=false);$("bmsg").textContent="Not sent. Tap BINGO again.";alert("BINGO was NOT sent: "+(e&&e.message||"no connection")+"\nHindi naipadala. Pindutin ulit ang BINGO.")}};
+$("bingo").onclick=()=>callBingo(me.picks[0]);
 let players=[],isHost=false,ac=null,alarmed=new Set(),sentKey="",sending=false;
 addEventListener("pointerdown",()=>{try{ac??=new AudioContext();ac.resume()}catch(e){}});
 function alarm(){if(!ac)return;for(let i=0;i<8;i++){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.28;o.type="square";o.frequency.value=i%2?660:990;g.gain.value=.25;o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.22)}}
@@ -179,23 +189,31 @@ function spin(){const n=G.seq.at(-1),id=++spinning,from=angle,T=Math.PI*2,to=fro
 requestAnimationFrame(function f(t){if(id!==spinning)return;t0??=t;const q=Math.min((t-t0)/dur,1);angle=from+(to-from)*(1-(1-q)**4);wheel();const at=((Math.round((-Math.PI/2-angle)/(T/75))%75)+75)%75+1;$("ball").textContent=letter(at)+"-"+at;if(at!==lastAt&&t-lastTick>45){beep(at%2?1250:950,.06);lastAt=at;lastTick=t}
 if(q<1)return requestAnimationFrame(f);spinning=0;show();beep(1568,.9,"triangle");$("ball").animate([{transform:"scale(1)"},{transform:"scale(1.3)"},{transform:"scale(1)"}],700);say(letter(n)+", "+n+". Again, "+letter(n)+", "+n)})}
 function receive(d){const num=n=>Number.isInteger(n)&&n>0&&n<76,seq=(Array.isArray(d.seq)?d.seq:[]).filter(num);
-const clamp=(v,a,b,z)=>Number.isFinite(v)?Math.min(b,Math.max(a,v)):z;const next={spd:clamp(d.spd,.5,3,1.5),dur:clamp(d.dur,2,12,4),seq,round:d.round||0,format:d.format||0,started:!!d.started,max:clamp(Math.round(d.max),1,6,2),wins:(Array.isArray(d.wins)?d.wins:[]).filter(w=>w&&typeof w.name==="string"),actives:Array.isArray(d.actives)?d.actives.map(String):[String(d.active||"line")],custom:(Array.isArray(d.custom)?d.custom:[]).filter(p=>p&&Array.isArray(p.cells)&&p.cells.length)};
+const clamp=(v,a,b,z)=>Number.isFinite(v)?Math.min(b,Math.max(a,v)):z;const next={spd:clamp(d.spd,.5,3,1.5),dur:clamp(d.dur,2,12,4),seq,round:d.round||0,format:d.format||0,started:!!d.started,max:clamp(Math.round(d.max),1,6,2),nos:(Array.isArray(d.nos)?d.nos:[]).filter(x=>x&&x.uid),wins:(Array.isArray(d.wins)?d.wins:[]).filter(w=>w&&typeof w.name==="string"),actives:Array.isArray(d.actives)?d.actives.map(String):[String(d.active||"line")],custom:(Array.isArray(d.custom)?d.custom:[]).filter(p=>p&&Array.isArray(p.cells)&&p.cells.length)};
 const one=!first&&next.round===G.round&&seq.length===G.seq.length+1;const same=next.round===G.round&&seq.join()===G.seq.join();if(next.round!==G.round)sure=false;G=next;first=false;if((me.format||0)!==G.format){const had=!!me.name;me={name:"",picks:[],marks:{},round:G.round,format:G.format};store();sentKey="";$("nm").value=$("rc").value="";if(had&&!isHost)setTimeout(()=>alert("The admin formatted the game. Enter your name and pick a card again.\nNa-format ng admin ang laro. Ilagay ulit ang pangalan at pumili ng card."),100)}
 const newGame=me.round!==G.round&&me.picks.length>0&&!isHost;if(me.round!==G.round){me.marks={};me.round=G.round;store()}
 if(newGame&&!G.started)setTimeout(()=>alert("NEW GAME! You can change your card now, before the game starts.\nPuwede ka nang magpalit ng card bago mag-start."),100);
 if(one)spin();else if(!(spinning&&same)){spinning=0;if(seq.length)angle=-Math.PI/2-(seq.at(-1)-1)*Math.PI*2/75;show()}showClaims();celebrate()}
 let seen="";
+// the pattern and boxes a card hit, using only the numbers that pass ok()
+function hit(card,ok){for(const p of acts()){const t=p.sets.find(t=>t.every(i=>i===12||ok(card[i],i)));if(t)return{p:p.name,cells:[...t]}}return null}
+function cardGrid(card,cls){const g=el("div");g.className="g";[...L].forEach(x=>g.append(el("b",x)));
+card.forEach((n,i)=>{const k=cls(n,i),c=el("span",k==="bad"?n+"✕":n||"★");c.className=k;g.append(c)});return g}
+function winCard(w){const card=makeCard(w.k),h=Array.isArray(w.cells)?w:hit(card,n=>G.seq.includes(n)),box=el("div");box.className="wc";
+box.append(el("p",w.name.slice(0,24)+" · Card #"+w.k),cardGrid(card,(n,i)=>h&&h.cells.includes(i)?"on":""),el("p",h?"Pattern: "+h.p:"Walang tumamang pattern."));return box}
+function viewWin(open){$("wcards").hidden=!open;$("wview").setAttribute("aria-expanded",open);$("wview").textContent=open?"Itago ang card":"Tingnan ang card at pattern";$("wcards").replaceChildren(...(open?G.wins.map(winCard):[]))}
+$("wview").onclick=()=>viewWin($("wcards").hidden);
 function celebrate(){if(!G.wins.length){$("win").hidden=true;seen="";return}const key=G.round+":"+G.wins.length;if(key===seen)return;seen=key;
 $("wname").textContent=G.wins.map(w=>w.name.slice(0,24)+" · Card #"+w.k).join("\n");$("conf").replaceChildren(...Array.from({length:90},(_,i)=>{const p=el("i");p.style.cssText="left:"+Math.random()*100+"%;background:"+["#e0486a","#f3dc9b","#2f9d8f","#4a7bd0","#c99c48"][i%5]+";animation-delay:-"+Math.random()*3+"s;animation-duration:"+(2.5+Math.random()*2)+"s";return p}));
-$("win").hidden=false;say("Bingo! The winner is "+G.wins.at(-1).name)}
+viewWin(false);$("win").hidden=false;say("Bingo! The winner is "+G.wins.at(-1).name)}
 $("wclose").onclick=()=>{$("win").hidden=true};
 function buttons(){const off=!loaded||busy||!!spinning;$("start").disabled=off||G.started;$("draw").disabled=off||!G.started||G.seq.length>=75;$("reset").disabled=$("format").disabled=off;$("spd").disabled=$("dur").disabled=off;
 ["psave","maxc"].forEach(i=>$(i).disabled=off||G.started);$("plib").querySelectorAll("input,button").forEach(x=>x.disabled=off||G.started)}
 async function save(change){const d={...G,...change};busy=true;buttons();let ok=true;try{if(ref)await ref.set(d);else receive(d)}catch(e){ok=false;$("status").textContent="Not saved. Only the host can do this; if you are the host, try again."}busy=false;buttons();return ok}
 $("start").onclick=()=>save({started:true});
 $("draw").onclick=()=>{const left=Array.from({length:75},(_,i)=>i+1).filter(n=>!G.seq.includes(n));save({seq:[...G.seq,left[Math.random()*left.length|0]]})};
-let armedF=false;$("format").onclick=()=>{const b=$("format"),t="Format (remove names and cards)";if(!armedF){armedF=true;b.textContent="Remove ALL names and cards? Tap again";setTimeout(()=>{armedF=false;b.textContent=t},3000);return}armedF=false;b.textContent=t;const now=Date.now();save({seq:[],wins:[],started:false,round:now,format:now})};
-$("reset").onclick=()=>{const b=$("reset");if(!armed){armed=true;b.textContent="Sure? Tap again";setTimeout(()=>{armed=false;b.textContent="Clear / New game"},3000);return}armed=false;b.textContent="Clear / New game";save({seq:[],wins:[],started:false,round:Date.now()})};
+let armedF=false;$("format").onclick=()=>{const b=$("format"),t="Format (remove names and cards)";if(!armedF){armedF=true;b.textContent="Remove ALL names and cards? Tap again";setTimeout(()=>{armedF=false;b.textContent=t},3000);return}armedF=false;b.textContent=t;const now=Date.now();save({seq:[],wins:[],nos:[],started:false,round:now,format:now})};
+$("reset").onclick=()=>{const b=$("reset");if(!armed){armed=true;b.textContent="Sure? Tap again";setTimeout(()=>{armed=false;b.textContent="Clear / New game"},3000);return}armed=false;b.textContent="Clear / New game";save({seq:[],wins:[],nos:[],started:false,round:Date.now()})};
 for(let k=1;k<=6;k++){const o=el("option",k+" card");o.value=k;$("maxc").append(o)}
 $("maxc").onchange=()=>save({max:+$("maxc").value});
 for(let i=0;i<25;i++){const b=el("button");b.setAttribute("aria-label",i===12?"Free box":"Box "+(i+1));if(i===12)b.disabled=true;b.onclick=()=>{edit.has(i)?edit.delete(i):edit.add(i);b.className=edit.has(i)?"on":""};$("editor").append(b)}
