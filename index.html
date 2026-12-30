@@ -52,6 +52,7 @@ main.focus:not(.open)>.extra{display:none}main.focus>header{order:-2}main.focus>
 #winbox{position:relative;z-index:1;width:min(100%,420px);max-height:80vh;overflow:auto;background:#fffdf6;border:5px solid #c9a34e;border-radius:24px;padding:24px 16px;text-align:center}#winbox h2{font-size:52px;color:#8e2438;margin:0}#wname{font:800 28px "Bodoni Moda",serif;color:#14363a;white-space:pre-line}
 #conf i{position:absolute;top:-20px;width:10px;height:16px;animation:fall 3s linear infinite}@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}@media(prefers-reduced-motion:reduce){#conf{display:none}}
 #pshow{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}#pshow>div{width:150px}#plib{max-height:300px;overflow:auto;text-align:left;margin-bottom:14px}#plib>div{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}#plib label{flex:1;display:flex;align-items:center;gap:10px;margin:0;min-height:48px}#plib input{width:22px;height:22px;min-height:0;margin:0}
+.mini i:nth-child(13),.mini button:nth-child(13){background:#fff!important;display:grid;place-items:center;padding:0;opacity:1}.mini i:nth-child(13)::after,.mini button:nth-child(13)::after{content:"★";color:#b9284c;font:normal 18px/1 sans-serif}
 </style>
 <main>
 <header><h1>Bingo Royale</h1><p id="status">Connecting…</p><p id="phase" aria-live="polite"></p></header>
@@ -89,8 +90,15 @@ P("plus","Cross","Middle row and middle column.",[10,11,12,13,14,2,7,17,22]);
 P("diamond","Diamond","Diamond shape.",[2,6,8,10,14,16,18,22]);
 P("frame","Big frame","All boxes on the edge.",[0,1,2,3,4,5,9,10,14,15,19,20,21,22,23,24]);
 P("inner","Small frame","The boxes around the center.",[6,7,8,11,13,16,17,18]);}
-const pats=()=>[...base,...G.custom.map(p=>({id:p.id,name:p.name,rule:p.rule,sets:[p.cells]}))],acts=()=>{const a=pats().filter(p=>G.actives.includes(p.id));return a.length?a:[base[0]]},pat=()=>({sets:acts().flatMap(p=>p.sets)});
-function renderPatterns(){$("pshow").replaceChildren(...acts().map(p=>{const box=el("div"),g=el("div"),sample=p.id==="line"?p.sets[2]:p.sets[0];g.className="mini";for(let i=0;i<25;i++){const d=el("i");if(sample.includes(i))d.className="on";g.append(d)}box.append(el("b",p.name),g,el("p",p.rule||"Match the marked boxes."));return box}));
+// every 2x2 box on the card, except the ones that touch the free star
+const boxes=[0,1,2,3].flatMap(r=>[0,1,2,3].map(c=>{const i=r*5+c;return[i,i+1,i+5,i+6]})).filter(t=>!t.includes(12)),boxRule="Any 4 boxes forming a small square, anywhere. The free star does not count.";
+// at least 4 numbers in a row, the free star never counts
+const diag=[[4,8,16,20],[0,6,18,24],[1,7,13,19],[5,11,17,23],[3,7,11,15],[9,13,17,21]],horiz=five.flatMap(r=>r===2?[[10,11,13,14]]:[0,1].map(c=>[0,1,2,3].map(i=>r*5+c+i)));
+const special=[{id:"box",re:/^\s*small\s*box\s*$/i,name:"Small box",rule:boxRule,sets:boxes},
+{id:"diag",re:/^\s*diagonal\s*$/i,name:"Diagonal",rule:"Any diagonal with at least 4 numbers. The free star does not count.",sets:diag,show:[4,8,12,16,20]},
+{id:"horiz",re:/^\s*horizontal\s*$/i,name:"Horizontal",rule:"At least 4 numbers in a row, across. The free star does not count.",sets:horiz,show:[5,6,7,8,9]}];
+const pats=()=>[...base,...special.filter(x=>!G.custom.some(p=>x.re.test(p.name))),...G.custom.map(p=>{const x=special.find(x=>x.re.test(p.name));return x?{...x,id:p.id,name:p.name}:{id:p.id,name:p.name,rule:p.rule,sets:[p.cells]}})],acts=()=>{const a=pats().filter(p=>G.actives.includes(p.id));return a.length?a:[base[0]]},pat=()=>({sets:acts().flatMap(p=>p.sets)});
+function renderPatterns(){$("pshow").replaceChildren(...acts().map(p=>{const box=el("div"),g=el("div"),sample=p.show||(p.id==="line"?p.sets[2]:p.sets[0]);g.className="mini";for(let i=0;i<25;i++){const d=el("i");if(sample.includes(i))d.className="on";g.append(d)}box.append(el("b",p.name),g,el("p",p.rule||"Match the marked boxes."));return box}));
 const on=acts().map(p=>p.id);$("plib").replaceChildren(...pats().map(p=>{const row=el("div"),lab=el("label"),c=el("input");c.type="checkbox";c.checked=on.includes(p.id);
 c.onchange=()=>{const next=c.checked?[...on,p.id]:on.filter(x=>x!==p.id);if(!next.length){c.checked=true;$("pmsg").textContent="At least one pattern is required.";return}save({actives:next})};
 lab.append(c,p.name);row.append(lab);if(G.custom.some(x=>x.id===p.id)){const x=el("button","Delete");let sure2=false;x.onclick=()=>{if(!sure2){sure2=true;x.textContent="Sure?";return}save({custom:G.custom.filter(y=>y.id!==p.id),actives:on.filter(y=>y!==p.id)})};row.append(x)}return row}))}
@@ -155,7 +163,7 @@ let players=[],isHost=false,ac=null,alarmed=new Set(),sentKey="",sending=false;
 addEventListener("pointerdown",()=>{try{ac??=new AudioContext();ac.resume()}catch(e){}});
 function alarm(){if(!ac)return;for(let i=0;i<8;i++){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.28;o.type="square";o.frequency.value=i%2?660:990;g.gain.value=.25;o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.22)}}
 async function sync(){if(!cdb||!loaded||!got||!me.name||sending)return;const d={uid,name:me.name,picks:me.picks,at:me.at||{},marks:me.marks||{},round:G.round,code:me.code,from:me.from||"",moved:me.moved||0},key=JSON.stringify(d);if(key===sentKey)return;
-sending=true;let ok=false;try{await cdb.doc("players/"+uid).set(d);sentKey=key;ok=true}catch(e){}sending=false;if(ok)sync()}
+sending=true;let ok=false;try{await cdb.doc("players/"+uid).set(d);sentKey=key;ok=true}catch(e){const m=/CARD_TAKEN:(\d+)/.exec(e&&e.message||"");if(m){me.picks=me.picks.filter(k=>k!==+m[1]);store();sending=false;alert("Card #"+m[1]+" is already taken. Please choose another.\nMay nakakuha na ng card na ito.");drawCards();return}}sending=false;if(ok)sync()}
 function showHost(){if(!isHost||spinning)return;const lines=[],list=live().filter(q=>q.round===G.round&&Array.isArray(q.picks));let fresh=false;$("pc").textContent=list.length;
 $("plist").replaceChildren(...list.map(q=>{const name=String(q.name).slice(0,24),d=el("div");d.className="pl";d.append(el("b",name));
 q.picks.slice(0,6).filter(k=>Number.isInteger(k)&&k>=1&&k<=100).forEach(k=>{const card=makeCard(k),left=Math.min(...pat().sets.map(t=>t.filter(i=>i!==12&&!G.seq.includes(card[i])).length));
@@ -187,7 +195,7 @@ $("draw").onclick=()=>{const left=Array.from({length:75},(_,i)=>i+1).filter(n=>!
 $("reset").onclick=()=>{const b=$("reset");if(!armed){armed=true;b.textContent="Sure? Tap again";setTimeout(()=>{armed=false;b.textContent="Clear / New game"},3000);return}armed=false;b.textContent="Clear / New game";save({seq:[],wins:[],started:false,round:Date.now()})};
 for(let k=1;k<=6;k++){const o=el("option",k+" card");o.value=k;$("maxc").append(o)}
 $("maxc").onchange=()=>save({max:+$("maxc").value});
-for(let i=0;i<25;i++){const b=el("button");b.setAttribute("aria-label","Box "+(i+1));b.onclick=()=>{edit.has(i)?edit.delete(i):edit.add(i);b.className=edit.has(i)?"on":""};$("editor").append(b)}
+for(let i=0;i<25;i++){const b=el("button");b.setAttribute("aria-label",i===12?"Free box":"Box "+(i+1));if(i===12)b.disabled=true;b.onclick=()=>{edit.has(i)?edit.delete(i):edit.add(i);b.className=edit.has(i)?"on":""};$("editor").append(b)}
 $("psave").onclick=async()=>{const name=$("pn").value.trim();if(!name||!edit.size){$("pn").placeholder="Add a name and boxes";return}
 const id="c"+Date.now();if(await save({custom:[...G.custom,{id,name,rule:$("pr").value.trim(),cells:[...edit]}],actives:[...acts().map(p=>p.id),id]})){$("pmsg").textContent="Saved pattern: "+name+".";$("pn").value=$("pr").value="";edit.clear();[...$("editor").children].forEach(b=>b.className="")}};
 $("verify").onclick=()=>{const k=+$("vn").value;$("vout").textContent=k>=1&&k<=100&&Number.isInteger(k)?"Card #"+k+(wins(makeCard(k),n=>G.seq.includes(n))?": correct, BINGO!":": not a winner yet."):"Enter a card number from 1 to 100."};
